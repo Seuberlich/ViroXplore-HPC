@@ -1,119 +1,107 @@
-**v1.0.0 published software release:** the newly built v1.0.0 Apptainer image was tested on the IBU SLURM cluster with F17 PE and SE inputs. RefSeq annotation and filtered plots were checked. This demonstrates workflow execution in this deployment, not diagnostic performance, cross-cluster portability, or bit-for-bit build reproducibility. See [v1.0.0 image-specific validation](docs/V1_CONTAINER_PE_SE_VALIDATION.md). The complete reference builder has not been validated end-to-end from fresh downloads.
-
 # ViroXplore-HPC
 
-**Release DOI:** [10.5281/zenodo.24051799](https://doi.org/10.5281/zenodo.24051799) · [GitHub release v1.0.0](https://github.com/Seuberlich/ViroXplore-HPC/releases/tag/v1.0.0)
-
-**Public F17 demonstration dataset:** [Zenodo DOI 10.5281/zenodo.24083933](https://doi.org/10.5281/zenodo.24083933) · [Readme, PE/SE setup, checksums and expected results](examples/F17/README.md). This dataset contains one million PE read pairs and a derived two-million-read SE test file.
+**Version 1.1.0 — source release candidate** · [Previous published release v1.0.0](https://github.com/Seuberlich/ViroXplore-HPC/releases/tag/v1.0.0) · [DOI for v1.0.0](https://doi.org/10.5281/zenodo.24051799)
 
 **An HPC-oriented, SLURM-managed workflow for virus discovery from high-throughput sequencing (HTS) data.**
 
-ViroXplore-HPC integrates read quality assessment, trimming and host-read removal, *de novo* assembly, nucleotide-reference mapping, protein similarity searches, taxonomic classification, and remapping/coverage visualization. It supports **paired-end (PE)** and **single-end (SE)** FASTQ data and provides both individual SLURM jobs and a dependency-managed five-stage master submission.
+ViroXplore-HPC supports paired-end (PE) and single-end (SE) FASTQ data and combines quality control, trimming, host-read removal, *de novo* assembly, nucleotide-reference mapping, protein similarity searches, taxonomy-based hit review, competitive viral-versus-cellular specificity assessment, and remapping/coverage visualization. The master submits six stages with SLURM dependencies. Execution is available through Apptainer or a locally configured native software environment.
 
-**Software version 1.0.0 (based on the validated RC11 FIX3 workflow).** Two software authors are credited in [`AUTHORS.md`](AUTHORS.md) and [`CITATION.cff`](CITATION.cff). The included source code is offered under the [BSD 3-Clause License](LICENSE), The authors must verify the provenance and licensing of any reused source material before distributing the final release. The two no-longer-used `KeepBestLines` utilities have been removed.
+**Public demonstration dataset:** [F17 dataset, Zenodo DOI 10.5281/zenodo.24083933](https://doi.org/10.5281/zenodo.24083933) · [PE/SE setup, checksums and expected results](examples/F17/README.md). The dataset contains one million PE read pairs and a derived two-million-read SE test file.
 
-**Important — library-specific trimming:** The stage-01 `fastp` settings were configured for the Lexogen CORALL Total RNA libraries used in validation. They must be reviewed and, where necessary, adapted for other library preparation protocols before analysis. See [library-specific trimming guidance](docs/LIBRARY_SPECIFIC_TRIMMING.md).
+**Important — library-specific trimming:** The stage-01 `fastp` parameters were configured for Lexogen CORALL Total RNA libraries in the validation runs. Review and adjust them for other library preparations before using the pipeline. See [library-specific trimming guidance](docs/LIBRARY_SPECIFIC_TRIMMING.md).
+
+## What's new in v1.1.0
+
+- A mandatory **03b competitive specificity stage** compares viral candidate matches against a cellular protein reference database. Candidates are assigned to KEEP, REVIEW, or EXCLUDE categories; non-KEEP records remain available for inspection. Classification supports prioritization and does not alone establish infection or host range.
+- The discovery stage is now called **03a**, followed by 03b, so the workflow has **six** stages: `01 → 02a → 02b → 03a → 03b → 04`.
+- Configurable per-sample assembly resources (`ASSEMBLY_CPUS`, `ASSEMBLY_MEMORY_GB`, `ASSEMBLY_TIME`) and explicit paths to the viral and cellular specificity databases.
+- A portable Apptainer stage runner that binds configured project, host-index and reference-database paths instead of assuming site-specific filesystem locations.
+- Updated workflow helpers for candidate classification, candidate splitting and spreadsheet export, and a reference-database setup workflow under [`extras/database_builder/`](extras/database_builder/README.md).
 
 ## Input FASTQ naming conventions
 
-ViroXplore-HPC expects gzip-compressed FASTQ files in the project's `reads/` directory. The filename suffixes are mandatory for the current stage-01 scripts:
+Place gzip-compressed FASTQ files in `<PROJECT_DIRECTORY>/reads/`:
 
 | Sequencing mode | Required files for sample `SAMPLE` |
 | --- | --- |
-| Paired-end (PE) | `SAMPLE_R1.fastq.gz` **and** `SAMPLE_R2.fastq.gz` |
+| Paired-end (PE) | `SAMPLE_R1.fastq.gz` and `SAMPLE_R2.fastq.gz` |
 | Single-end (SE) | `SAMPLE_R1.fastq.gz` |
 
-Both PE mates must use the same sample prefix. In SE mode, the pipeline processes only the `_R1.fastq.gz` file; a corresponding `_R2.fastq.gz` file triggers a warning and is ignored. The master performs an input preflight check and aborts when required FASTQs are missing or empty. For details, see [installation and FASTQ naming](docs/INSTALLATION.md).
+Both PE mates must share a sample prefix. In SE mode a corresponding R2 file is ignored with a warning. The master checks the presence and nonempty size of required input files; this is **not** a check of complete FASTQ integrity or mate synchrony. See [installation guidance](docs/INSTALLATION.md).
 
-**F17 example:** For the publicly archived PE-derived SE dataset, rename `F17_RNA_1Mio_SE.fastq.gz` to `F17_RNA_1Mio_SE_R1.fastq.gz` before running the SE workflow (or create a suitably named copy). This changes only the filename, not the sequence data; see [F17 demo instructions](examples/F17/README.md).
+**F17 example:** Rename or copy the archived `F17_RNA_1Mio_SE.fastq.gz` to `F17_RNA_1Mio_SE_R1.fastq.gz` before running it in SE mode; see [F17 instructions](examples/F17/README.md).
 
-## Pipeline at a glance
+## Pipeline stages
 
-| Stage | Function | Main programs |
+| Stage | Function | Principal software / references |
 | --- | --- | --- |
 | 01 | Read QC, trimming and host-read removal | FastQC, fastp, STAR |
 | 02a | *De novo* assembly | SPAdes, SeqKit |
-| 02b | Nucleotide mapping against a viral reference collection | Bowtie2, SAMtools, offline RefSeq SQLite metadata, R |
-| 03 | Viral protein search and taxonomy-based hit review | DIAMOND, Python |
-| 04 | Remapping of virus-positive contigs and coverage plots | Bowtie2, SAMtools, BEDTools, R |
+| 02b | Mapping to viral nucleotide references, annotation and plots | Bowtie2, SAMtools, offline RefSeq metadata, R |
+| 03a | Viral protein search and taxonomy-based candidate review | DIAMOND, Python, viral nr |
+| 03b | **Mandatory** competitive specificity analysis and candidate prioritization | Viral and cellular DIAMOND databases, Python |
+| 04 | Remapping of selected viral candidates and coverage plots | Bowtie2, SAMtools, BEDTools, R |
 
-Stages 02a and 02b both use the non-host reads produced by stage 01; the master nevertheless submits all five stages serially (`01 → 02a → 02b → 03 → 04`). A downstream stage is submitted with SLURM `afterok` dependencies and runs only after successful completion of the preceding job array. **SLURM success is defined by the reported job exit code, so output checks are still important.**
+Stages 02a and 02b each use non-host reads from stage 01. The master submits all six stages serially with SLURM `afterok` dependencies. Successful SLURM exit codes do not replace checking output files and biological plausibility.
 
-## Requirements
+## Requirements and portability
 
-- Linux HPC cluster with SLURM (`sbatch`, `squeue`, `sacct`) and environment modules.
-- `bash`, `python3` for the central configuration and master submission; **Python ≥3.8** for the discovery taxonomic filtering code (provided as a module inside stage 03).
-- External bioinformatics programs as listed in [`docs/SOFTWARE_REQUIREMENTS.md`](docs/SOFTWARE_REQUIREMENTS.md).
-- A prepared STAR host-reference index, plus RefSeq viral Bowtie2 and viral-nr DIAMOND references (either prepared manually or through the new optional [`reference setup`](extras/database_builder/README.md)).
-- Sufficient compute, RAM, and filesystem space; one-time GBFF/taxonomy download when preparing the offline RefSeq metadata (no NCBI access during stage 02b).
+- Linux HPC with SLURM and Bash; `sbatch` must be available for submission.
+- Python 3.9 or later is recommended for configuration, testing and supporting scripts. Use a compatible Python environment or module for the selected deployment.
+- **Apptainer mode:** an Apptainer image providing the required analysis software. The batch runner mounts the existing project and reference locations and runs inside a SLURM allocation. An image rebuilt specifically for v1.1.0 has **not** been established as separately PE/SE-validated by this source release.
+- **Native mode:** bioinformatics executables available on `PATH` or provided through locally configured environment modules. Module names are site-dependent; users must configure and verify them before running analyses.
+- A STAR host-genome index; RefSeq viral reference files and offline SQLite metadata; a viral nr DIAMOND database; and a **cellular** DIAMOND database for mandatory stage 03b.
+- Sufficient CPU, memory and storage resources, with access to downloads when constructing references. Reference files, sequence databases, host genomes and reads are **not bundled**.
 
-**The release does not bundle sequence databases, reference genomes, reads, or any patient-derived data.** Some templates still contain site-specific module settings inherited from the internally tested implementation. The SLURM partition is controlled centrally by `SLURM_PARTITION`; update module commands for other clusters; see [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
+Container build instructions and smoke tests: [container/README.md](container/README.md). Reference setup and requirements: [database-builder README](extras/database_builder/README.md) and [software requirements](docs/SOFTWARE_REQUIREMENTS.md).
 
-## Quick start (existing SLURM HPC)
+## Quick start
+
+From the repository root, configure paths and execution settings in `ViroXplore-HPC_config.sh`, including `PROJECT_DIRECTORY`, `SAMPLE_NAMES`, `SEQUENCING_MODE` (`PE` or `SE`), `HOST_GENOME`, `REFERENCE_ROOT`, `SLURM_PARTITION`, `EXECUTION_MODE`, `CONTAINER_IMAGE` (for Apptainer), `SPECIFICITY_VIRAL_DB` and `SPECIFICITY_CELLULAR_DB`.
 
 ```bash
-# 1. Configure for your deployment and choose PE or SE.
-nano ViroXplore-HPC_config.sh  # Set REFERENCE_ROOT and SLURM_PARTITION
+# Edit settings for your own HPC system and reference databases.
+nano ViroXplore-HPC_config.sh
 
-# 2. Generate exactly five stage scripts for your selected mode.
+# Create six stage scripts for the selected PE or SE mode.
 bash ViroXplore-HPC_config.sh
 
-# 3. Validate configuration and dependent stages without submitting jobs.
+# Check inputs and intended submissions without launching jobs.
 bash ViroXplore-HPC_master.sh --dry-run
 
-# 4. Submit the complete pipeline through SLURM.
+# Submit the dependency-managed pipeline.
 bash ViroXplore-HPC_master.sh
 
-# 5. Follow progress.
+# Monitor submitted jobs.
 squeue -u "$USER"
 ```
 
-**Input preflight:** Before `--dry-run` succeeds or any job is submitted, the master verifies that the required per-sample gzipped FASTQs exist and are nonempty (R1+R2 for PE, R1 for SE), and visibly reports the selected mode. It warns when an SE analysis would ignore a present R2 file. Stage 01 repeats the existence check during execution. These checks do not establish paired FASTQ synchrony or full integrity; see [installation](docs/INSTALLATION.md).
+Five generated scripts are PE- or SE-specific and one (`03b`) is shared. Individual configured stages may also be submitted with `sbatch`, assuming their upstream inputs are available. The master records submissions under `pipeline_runs/`. Consult [installation](docs/INSTALLATION.md) for configuration details, output locations and preflight checks.
 
-The central configurator expects a project directory containing `reads/`. Set `SLURM_PARTITION` to an accessible partition on your cluster (e.g. `pibu_el8`). It is written into each generated `#SBATCH --partition` directive and passed explicitly by the master to `sbatch --partition`, so manual and master submissions use the same partition. With `SEQUENCING_MODE=PE`, only five PE `.sh` files are generated in the pipeline root (and conversely for SE). The ten `.sh.in` source templates are retained in `templates/`; previously generated scripts of the inactive mode are archived to `.configuration_backups/`.
+## Reference-database preparation
 
-You can also submit any configured stage with `sbatch <stage_script.sh>`, provided its upstream inputs already exist. The `ViroXplore-HPC_master.sh` script is a **submission script**, not a SLURM job itself, and creates `pipeline_runs/submitted_*.tsv` for tracking. The notification address is controlled by `NOTIFICATION_EMAIL` in the configurator; mail delivery depends on the cluster.
+The repository includes an optional reference-database workflow under [`extras/database_builder/`](extras/database_builder/README.md), including [`setup_references.sh`](extras/database_builder/setup_references.sh), a generic SLURM wrapper [`run_reference_setup.sbatch`](extras/database_builder/run_reference_setup.sbatch), and [`run_offline_refseq_metadata.sbatch`](extras/database_builder/run_offline_refseq_metadata.sbatch). Specify `REFERENCE_ROOT` and a suitable SLURM partition locally; adapt optional software-module settings to the destination environment.
 
-For an existing installation, see [upgrading from RC6](docs/UPGRADING_FROM_RC6.md), [from RC5](docs/UPGRADING_FROM_RC5.md) or [earlier release candidates](docs/UPGRADING_FROM_RC2.md).
+The viral nr database uses viral taxonomy to create a physical DIAMOND subset. Prokaryotic viruses can be present in the underlying search database and addressed during taxonomic classification; this should not be interpreted as an experimentally established host range. The cellular database required for stage 03b is a separate reference. Verify its existence and compatibility before configuration. Record database versions, snapshots and checksums for reproducibility. See [reference-database documentation](docs/REFERENCE_DATABASES.md).
 
-See the complete [installation and usage guide](docs/INSTALLATION.md), including FASTQ naming conventions and output paths.
+Building full databases from fresh downloads can require substantial storage and runtime. A complete fresh-download, end-to-end build of every reference is **not claimed as validated** by this release.
 
-## Reference databases
+## Validation and limitations
 
-The stage-03 DIAMOND search uses a **physical viral protein subset of NCBI nr**, constructed using NCBI viral taxonomy (TaxID 10239); **phages and archaeal viruses are retained in the search database** and subsequently assigned to excluded or review categories during taxonomy-based hit filtering. This is intended as a conservative workflow and does **not** constitute verified host-range prediction.
+The v1.1.0 workflow was evaluated with PE and SE test inputs in **two independent SLURM-based HPC environments**, including the required 03b stage. The principal viral targets were recovered consistently across the tested deployments. The corresponding workflow source and unit/integration tests passed **20/20 automated tests** during release preparation. Minor differences in total candidate counts were observed between environments; the outputs were not universally identical.
 
-The currently verified IBU DIAMOND database contains **12,923,183 protein sequences and 26,273,651,307 amino acids** (`diamond dbinfo`, version 2.2.5). The exact NCBI download snapshots, taxonomy, filter rules and resulting database content must be recorded to make analyses reproducible. See [reference database documentation](docs/REFERENCE_DATABASES.md). An **optional downloader and reference builder** is included at [`extras/database_builder/setup_references.sh`](extras/database_builder/setup_references.sh). It reconstructs the full nr FASTA from the NCBI BLAST database, extracts its viral subset, builds DIAMOND, and downloads/builds the RefSeq viral Bowtie2 reference and BED masks. It is separate from the five-stage master and has not yet been end-to-end tested on the authors’ HPC. See [reference database documentation](docs/REFERENCE_DATABASES.md).
+These observations support execution and target-specific reproducibility under the tested conditions. They do **not** establish diagnostic sensitivity or specificity, clinical validity, exhaustive cross-cluster portability, or bit-for-bit reproducibility of rebuilt images. In particular, existing successful tests must not be presented as validation of a **newly rebuilt v1.1.0 Apptainer image** unless that image undergoes its own PE/SE testing. Details of the new specificity workflow are in [mandatory stage 03b and assembly resources](docs/V1_1_MANDATORY_03B_AND_ASSEMBLY_RESOURCES.md) and the [specificity pilot](docs/V1_1_SPECIFICITY_PILOT.md).
 
-## Validation status
+### Earlier v1.0.0 evidence
 
-The rebuilt v1.0.0 Apptainer container has been exercised with PE and SE F17 test inputs on the IBU SLURM cluster; see the [image-specific validation report](docs/V1_CONTAINER_PE_SE_VALIDATION.md). This verifies successful execution in that deployment, **not** sensitivity, specificity, portability across clusters, or performance superiority. See [`docs/VALIDATION.md`](docs/VALIDATION.md) for a template for further retrospective validation with independently characterized datasets.
+The previous release and its container were evaluated with PE and SE inputs, including RefSeq annotations and coverage plots. Earlier cross-environment validation found 42 retained RefSeq accessions in PE mode and 40 in SE mode and recovered three viral genome segments with greater than 99.3% reference coverage in every tested run. Some additional protein-based candidates showed incomplete concordance. These results belong to the **earlier workflow** and should not be conflated with the newly introduced 03b classification.
 
-## Authors, license and citation
+See the historical [v1.0.0 image validation](docs/V1_CONTAINER_PE_SE_VALIDATION.md), [cross-environment validation](docs/CROSS_HPC_VALIDATION.md) and [release checksums](docs/RELEASE_CHECKSUMS.md). Historical documentation is retained for provenance; older reports may use legacy stage names and refer to the previous five-stage pipeline.
 
-**Authors:** Michel C. Koch and Torsten Seuberlich. **Affiliation:** Division of Neurological Sciences, Vetsuisse Faculty, University of Bern, Bern, Switzerland. Full attribution is in [`AUTHORS.md`](AUTHORS.md) and GitHub-readable citation metadata in [`CITATION.cff`](CITATION.cff).
+## Authors, citation and license
 
-Source code in this repository is licensed under **BSD-3-Clause**; see [`LICENSE`](LICENSE). External software and databases are governed by their own licenses and are not bundled. Two formerly included third-party utilities (`KeepBestLines_BlastN.py` and `KeepBestLines_BlastX.py`) were removed because they are no longer needed; details are in [`docs/THIRD_PARTY_CODE.md`](docs/THIRD_PARTY_CODE.md).
+**Authors:** Michel C. Koch and Torsten Seuberlich. **Affiliation:** Division of Neurological Sciences, Vetsuisse Faculty, University of Bern, Bern, Switzerland. See [`AUTHORS.md`](AUTHORS.md) and [`CITATION.cff`](CITATION.cff).
 
-The project team reports that no additional institutional approval is required. Before making the code public, finish the remaining provenance, portability, example-data, and citation tasks listed in [`docs/PRE_PUBLICATION_CHECKLIST.md`](docs/PRE_PUBLICATION_CHECKLIST.md).
+The repository is distributed under the [BSD 3-Clause License](LICENSE), subject to confirmation that any reused code has appropriate distribution rights. Third-party tools, databases and their licenses are separate; they are not bundled. See [third-party code information](docs/THIRD_PARTY_CODE.md) and the [pre-publication checklist](docs/PRE_PUBLICATION_CHECKLIST.md).
 
-**Validation scope:** The ten analysis templates, SLURM master and supporting analysis helpers retain the tested RC11 FIX3 analysis logic. The rebuilt v1.0.0 container was subsequently tested with both PE and SE F17 inputs on the IBU cluster; see the image-specific validation report below. These tests do not establish portability to other clusters, diagnostic performance, or a byte-identical rebuild. The optional nr/RefSeq database downloader has **not** been revalidated end-to-end from fresh downloads. HPC module names and SLURM settings may require adaptation on other systems.
-
-### RC11 FIX3 container validation
-
-Both PE and SE were completed on the IBU SLURM cluster in the RC11 FIX3 test series. The PE RefSeq output contained 42 accessions and 42 corresponding coverage PDFs; SE contained 40 accessions and 40 corresponding coverage PDFs. The final tables had 16 tab-separated columns. See [`docs/RC11_PE_SE_VALIDATION.md`](docs/RC11_PE_SE_VALIDATION.md) for the observed results and limitations. Reference database building remains separately unvalidated end-to-end on IBU.
-
-## v1.0.0 container rebuild
-
-For the portable build instructions, smoke test and manifest collection, see [`container/README.md`](container/README.md) and [`docs/CONTAINER_RELEASE_VALIDATION.md`](docs/CONTAINER_RELEASE_VALIDATION.md). The rebuilt v1.0.0 image has completed PE and SE workflow tests on IBU; this does not guarantee compatibility with other HPC systems.
-
-## v1.0.0 release evidence and limitations
-
-- [PE/SE validation of the newly rebuilt image](docs/V1_CONTAINER_PE_SE_VALIDATION.md); [checksums and reference identifiers](docs/RELEASE_CHECKSUMS.md).
-- [Library-specific trimming configuration](docs/LIBRARY_SPECIFIC_TRIMMING.md); bundled stage-01 parameters were used for Lexogen CORALL total RNA libraries and must be adapted to other preparations.
-- [Release checklist](docs/PRE_PUBLICATION_CHECKLIST.md). Fresh, fully automated end-to-end database generation, independent deployment, rights-cleared public test data, and a fully locked bitwise-reproducible container build remain open.
-
-## Cross-HPC validation (November 2026)
-
-Subsequent to the original IBU validation, ViroXplore-HPC v1.0.0 was independently deployed on UBELIX, including container construction and reference preparation. All five workflow stages completed in both PE and SE modes on both systems after local scheduler and bind-mount adaptations. Retained RefSeq accession sets were identical between systems (42 for PE and 40 for SE), and all three Bern perch virus genome segments were recovered with greater than 99.3% reference coverage in every run. Selected BEPV nucleotide sequences were identical between systems within each mode, allowing reverse complementation. Additional protein-based candidates showed partial concordance. These findings establish portability and target-specific reproducibility under the tested conditions, not diagnostic performance or complete computational reproducibility.
-
-See the [Cross-HPC validation report](docs/CROSS_HPC_VALIDATION.md) for methods, results, deployment details and limitations. This subsequent validation supersedes the earlier cross-cluster testing status described above.
+**Release citation:** The DOI and link above identify the **published v1.0.0 release**. Do not cite them as a version-specific v1.1.0 DOI. Add the v1.1.0 GitHub release link and any new archive DOI only after publication.

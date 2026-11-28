@@ -76,7 +76,7 @@ class MasterIntegrationTests(unittest.TestCase):
         self.repo.mkdir()
         for file in ('ViroXplore-HPC_config.sh', 'ViroXplore-HPC_master.sh'):
             shutil.copy2(REPO/file, self.repo/file)
-        for folder in ('tools', 'templates'):
+        for folder in ('tools', 'templates', 'container'):
             shutil.copytree(str(REPO/folder),str(self.repo/folder))
         self.project = self.root / 'project'
         (self.project / 'reads').mkdir(parents=True)
@@ -85,6 +85,11 @@ class MasterIntegrationTests(unittest.TestCase):
         (self.root/'host').mkdir()
         (self.root/'reference'/'refseq_viral').mkdir(parents=True)
         (self.root/'reference'/'refseq_viral'/'refseq_viral_metadata.sqlite').write_bytes(b'MOCK_OFFLINE_DB')
+        (self.root/'reference'/'viral_nr').mkdir()
+        (self.root/'reference'/'cellular').mkdir()
+        (self.root/'reference'/'viral_nr'/'viral_all_nr.dmnd').write_bytes(b'MOCK')
+        (self.root/'reference'/'cellular'/'cellular.dmnd').write_bytes(b'MOCK')
+        (self.root/'image.sif').write_bytes(b'MOCK_SIF')
         self.mode='PE'
 
     def tearDown(self):
@@ -101,7 +106,11 @@ class MasterIntegrationTests(unittest.TestCase):
             'NUMBEROFSAMPLES':str(len(samples)),
             'ARRAY':'1-'+str(len(samples)) if len(samples)>1 else '1',
             'SEQUENCING_MODE':mode,
-            'SLURM_PARTITION':'pibu_el8',
+            'SLURM_PARTITION':'test_partition',
+            'EXECUTION_MODE':'apptainer',
+            'CONTAINER_IMAGE':str(self.root/'image.sif'),
+            'SPECIFICITY_VIRAL_DB':str(self.root/'reference'/'viral_nr'/'viral_all_nr.dmnd'),
+            'SPECIFICITY_CELLULAR_DB':str(self.root/'reference'/'cellular'/'cellular.dmnd'),
         }
         for k,v in values.items():
             value, n=re.subn(r'^'+k+r'=.*$',lambda _:k+'='+v,value,count=1,flags=re.M)
@@ -161,9 +170,9 @@ class MasterIntegrationTests(unittest.TestCase):
         r=self.runmaster(env=env)
         self.assertEqual(r.returncode,0,r.stdout+'\n'+r.stderr)
         self.assertIn('Sequencing mode: PE',r.stdout)
-        self.assertEqual(len(invoked.read_text().splitlines()),5)
+        self.assertEqual(len(invoked.read_text().splitlines()),6)
         calls=invoked.read_text().splitlines()
-        self.assertTrue(all('--partition=pibu_el8' in call for call in calls))
+        self.assertTrue(all('--partition=test_partition' in call for call in calls))
         self.assertIn('--dependency=afterok:710001',calls[1])
         self.assertTrue((self.repo/'pipeline_runs').is_dir())
 

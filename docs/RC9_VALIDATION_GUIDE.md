@@ -1,8 +1,8 @@
 # ViroXplore-HPC v1.0.0 RC9 – PE and SE container validation
 
-RC9 is a **candidate**. Local syntax / mock tests do not constitute an IBU end-to-end validation.
+RC9 is a **candidate**. Local syntax / mock tests do not constitute an HPC environment A end-to-end validation.
 The RC7 FIX2 SIF remains unchanged at:
-`/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/viroxplore-hpc_rc7_prototype.sif`.
+`/absolute/path/to/container_image.sif`.
 
 ## Key changes
 
@@ -20,7 +20,7 @@ The RC7 FIX2 SIF remains unchanged at:
 ## Install and run
 
 Extract RC9 to a **new folder**, for example:
-`/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/RC9_validation/`.
+`/absolute/path/to/RC9_validation/`.
 Maintain two independent code folders `ViroXplore-HPC_PE` and `ViroXplore-HPC_SE`
 and two independent output folders `PE` and `SE`. Both output folders must
 contain `reads/` with the appropriate inputs. Do not place the new results on
@@ -31,9 +31,9 @@ Set these values in each `ViroXplore-HPC_config.sh`:
 ```bash
 SEQUENCING_MODE=PE  # or SE in the separate copy
 EXECUTION_MODE=apptainer
-SLURM_PARTITION=pibu_el8
-CONTAINER_IMAGE=/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/viroxplore-hpc_rc7_prototype.sif
-REFERENCE_ROOT=/data/projects/p2025-0064_small_ruminant_lentivirus/reference_databases
+SLURM_PARTITION=YOUR_PARTITION
+CONTAINER_IMAGE=/absolute/path/to/container_image.sif
+REFERENCE_ROOT=/absolute/path/to/reference_databases
 # PROJECT_DIRECTORY: new PE or SE output folder (with reads/)
 # HOST_GENOME: the validated STAR host index for F17
 # SAMPLE_NAMES='("F17_RNA_1Mio")', NUMBEROFSAMPLES=1, ARRAY=1
@@ -65,7 +65,7 @@ virus-discovery validation datasets and does not claim handling of all edge case
 
 The configurator updates project `tools/` helpers if they differ, saving backup copies in the pipeline `.configuration_backups/` folder. The wrapper explicitly forwards `SLURM_JOB_ID` into Apptainer for unique run isolation.
 
-## IBU example: safely running both modes in two new projects
+## HPC environment A example: safely running both modes in two new projects
 
 Assuming the archive is in `100_Container_Test/`, run from that folder:
 

@@ -1,4 +1,4 @@
-# Restart the IBU database-build job after DIAMOND accession collision
+# Restart the HPC environment A database-build job after DIAMOND accession collision
 
 This release corrects `Joining accession mapping... Error: Duplicate keys: XVM46135`
 by using exact accession.version IDs (`--no-parse-seqids`).
@@ -13,7 +13,7 @@ by using exact accession.version IDs (`--no-parse-seqids`).
 3. From the ViroXplore-HPC root, submit:
 
    ```bash
-   sbatch --export=ALL,TASK=nr extras/database_builder/run_reference_setup_IBU.sbatch
+   sbatch --export=ALL,TASK=nr extras/database_builder/run_reference_setup.sbatch
    ```
 
 4. In the SLURM `.out` log expect `Completed filtered FASTA and taxon map

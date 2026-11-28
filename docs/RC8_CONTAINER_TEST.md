@@ -8,15 +8,15 @@ files are the container-specific SLURM launchers.
 
 ## Existing image
 
-`/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/viroxplore-hpc_rc7_prototype.sif`
+`/absolute/path/to/container_image.sif`
 
 Image was built with RC7 FIX2. This RC8 package does not rebuild the image.
-The container is experimental; tool versions differ from native IBU software.
+The container is experimental; tool versions differ from native HPC environment A software.
 
 ## Data setup
 
 Create two **separate** projects, e.g.
-`/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/validation_PE`
+`/absolute/path/to/test_project_PE`
 and `.../validation_SE`. Each project must have `reads/` containing its own
 `F17_RNA_1Mio_R1.fastq.gz` and, for PE, `F17_RNA_1Mio_R2.fastq.gz`.
 For SE, use the same validated read representation as the earlier SE test.
@@ -28,15 +28,15 @@ directories; read-file symlinks on shared `/data` are fine if accessible.
 In `ViroXplore-HPC_config.sh`, set:
 
 ```bash
-PROJECT_DIRECTORY=/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/validation_PE
+PROJECT_DIRECTORY=/absolute/path/to/test_project_PE
 SAMPLE_NAMES='("F17_RNA_1Mio")'
 NUMBEROFSAMPLES=1
 ARRAY=1
 SEQUENCING_MODE=PE
 EXECUTION_MODE=apptainer
-SLURM_PARTITION=pibu_el8
-CONTAINER_IMAGE=/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/viroxplore-hpc_rc7_prototype.sif
-REFERENCE_ROOT=/data/projects/p2025-0064_small_ruminant_lentivirus/reference_databases
+SLURM_PARTITION=YOUR_PARTITION
+CONTAINER_IMAGE=/absolute/path/to/container_image.sif
+REFERENCE_ROOT=/absolute/path/to/reference_databases
 HOST_GENOME=/ABSOLUTE/PATH/TO/YOUR/EXISTING/STAR_INDEX
 ```
 

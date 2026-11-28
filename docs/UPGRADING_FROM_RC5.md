@@ -8,7 +8,7 @@ No biological analysis algorithm, analysis tool, database builder or stage order
 Edit `ViroXplore-HPC_config.sh`:
 
 ```bash
-SLURM_PARTITION=pibu_el8
+SLURM_PARTITION=YOUR_PARTITION
 ```
 
 Choose a partition available on your cluster (`sinfo -o "%P %a %l %D"`). The partition must support the time and memory requirements of each step.
@@ -26,4 +26,4 @@ RC6 writes `#SBATCH --partition=...` into each generated analysis script **and**
 
 The central configuration manifest format changes from 2 to 3. Always rerun the **RC6 configurator** before using the **RC6 master**. The master's checksum checks will reject edited or stale generated stage scripts.
 
-**Note:** The optional reference-database setup has its own SLURM file `extras/database_builder/run_reference_setup_IBU.sbatch`. It is not launched by the five-stage analysis master and retains its independent partition setting; override it with `sbatch -p PARTITION ...` or edit its `#SBATCH --partition` line.
+**Note:** The optional reference-database setup has its own SLURM file `extras/database_builder/run_reference_setup.sbatch`. It is not launched by the five-stage analysis master and retains its independent partition setting; override it with `sbatch -p PARTITION ...` or edit its `#SBATCH --partition` line.

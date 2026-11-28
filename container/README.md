@@ -1,6 +1,6 @@
 # ViroXplore-HPC v1.0.0 — building the runtime container
 
-The **RC11 FIX3** pipeline was validated with PE and SE input on IBU using an existing Apptainer SIF. This source recipe was built successfully on IBU and its resulting v1.0.0 SIF passed a smoke test and PE/SE execution validation. See [`../docs/V1_CONTAINER_PE_SE_VALIDATION.md`](../docs/V1_CONTAINER_PE_SE_VALIDATION.md). Rebuilding on another system or later date still requires independent verification.
+The **RC11 FIX3** pipeline was validated with PE and SE input on HPC environment A using an existing Apptainer SIF. This source recipe was built successfully on HPC environment A and its resulting v1.0.0 SIF passed a smoke test and PE/SE execution validation. See [`../docs/V1_CONTAINER_PE_SE_VALIDATION.md`](../docs/V1_CONTAINER_PE_SE_VALIDATION.md). Rebuilding on another system or later date still requires independent verification.
 
 ## Build on a SLURM HPC cluster
 
@@ -10,7 +10,7 @@ From the repository directory:
 
 ```bash
 export BUILD_ROOT="$PWD"
-sbatch --partition=YOUR_PARTITION container/build_apptainer_IBU.sbatch
+sbatch --partition=YOUR_PARTITION container/build_apptainer.sbatch
 ```
 
 The build wrapper finds `container/` under `BUILD_ROOT` (or `SLURM_SUBMIT_DIR`) rather than the spooled SLURM script path and places `viroxplore-hpc_v1.0.0.sif` under `BUILD_ROOT` by default. Set `IMAGE=/absolute/path/file.sif` and `MANIFEST_DIR=/absolute/path/manifest` to override. It refuses to overwrite an existing image unless `FORCE_BUILD=1` is set. Run `sbatch` with a partition appropriate to your cluster; the script intentionally contains no fixed partition.

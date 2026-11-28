@@ -32,12 +32,6 @@ BT2_RS_INDEX_NAME="refseq_viral"
 BT2_RS_INDEX_FNA="$BT2_RS_INDEX_NAME".fna
 ################
 #####SOFTWARE
-MODULE_BEDTOOLS=/mnt/ss/sib/ibu/rocky8/2023072800/software/BEDTools/2.30.0-GCC-10.3.0;
-MODULE_SAMTOOLS=/mnt/ss/sib/ibu/rocky8/2023072800/software/SAMtools/1.13-GCC-10.3.0;
-MODULE_BOWTIE2=/mnt/ss/sib/ibu/rocky8/2023072800/software/Bowtie2/2.3.4.1-foss-2021a;
-MODULE_UCSC=/mnt/ss/sib/ibu/rocky8/2023072800/software/UCSC-Utils/448-foss-2021a;
-MODULE_RSCRIPT=R-bundle-IBU/2023072800-foss-2021a-R-4.2.1;
-MODULE_MARIADB=MariaDB/10.6.4-GCC-10.3.0;
 #############
 #####OTHER VARIABLES
 PLOTTING_SCRIPT="PUT_PATH_HERE/tools/getplots_depths.r"
@@ -63,14 +57,14 @@ OFFLINE_DB="PUT_REFERENCE_ROOT_HERE/refseq_viral/refseq_viral_metadata.sqlite"
 ###ASSEMBLY
 echo Starting mapping. `date`
 
-module load Bowtie2/2.3.4.1-foss-2021a
+if [[ -n "${VIROXPLORE_MODULE_BOWTIE2:-}" ]]; then module load "${VIROXPLORE_MODULE_BOWTIE2}"; fi
 bowtie2 -x "$BT2_RS_INDEX_DIRECTORY""$BT2_RS_INDEX_FNA" -1 $READ1 -2 $READ2 -S "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME".sam --threads $SLURM_NPROCS --no-unal
-module unload Bowtie2/2.3.4.1-foss-2021a
+if [[ -n "${VIROXPLORE_MODULE_BOWTIE2:-}" ]]; then module unload "${VIROXPLORE_MODULE_BOWTIE2}"; fi
 
-module load SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 samtools view -bS "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME".sam --threads $SLURM_NPROCS | samtools sort -o "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam --threads $SLURM_NPROCS
 samtools index "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam
-module unload SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module unload "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 echo Mapping finished. `date`
 
 
@@ -79,9 +73,9 @@ MAP_MIN_COV_BREADTH=0
 #EXTRACT ALL ACCESSIONS WITH >0% OF THE GENOME COVERED (AT LEAST 1 READ MAPPED)
 
 ##fulltable
-module load SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 samtools coverage "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam | awk -v MBR="$MAP_MIN_COV_BREADTH" 'BEGIN {FS=OFS="\t"} $1 !~ /^#/ && ($6+0)>MBR {print}' | sort -t$'\t' -k1,1 > "$SAMPLE_NAME"mappingtable_intermed.tsv
-module unload SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module unload "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 cut -f1 "$SAMPLE_NAME"mappingtable_intermed.tsv | sort > "$SAMPLE_NAME"accessions.list
 
 # RC10: completely OFFLINE accession/TaxID/name annotation. The reference
@@ -151,7 +145,7 @@ join -t $'\t' -1 1 -2 4 \
 
 
 #add amount of reads in non-complex regions and 10homopolymers
-module load SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 samtools view -b -L "$BT2_RS_INDEX_DIRECTORY""$BT2_RS_INDEX_FNA".masked.bed "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam > "$SAMPLE_NAME"masked.bam
 samtools index "$SAMPLE_NAME"masked.bam
 samtools idxstats "$SAMPLE_NAME"masked.bam | awk '{print $1"\t"$3}' | sort -t$'\t' -k1,1 > "$SAMPLE_NAME"masked.stats.tsv
@@ -159,7 +153,7 @@ samtools idxstats "$SAMPLE_NAME"masked.bam | awk '{print $1"\t"$3}' | sort -t$'\
 samtools view -b -L "$BT2_RS_INDEX_DIRECTORY""$BT2_RS_INDEX_FNA".10homopolymers.bed "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam > "$SAMPLE_NAME"10homopolymers.bam
 samtools index "$SAMPLE_NAME"10homopolymers.bam
 samtools idxstats "$SAMPLE_NAME"10homopolymers.bam | awk '{print $1"\t"$3}' | sort -t$'\t' -k1,1 > "$SAMPLE_NAME"10homopolymers.stats.tsv
-module unload SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module unload "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 
 sort -t$'\t' -k1,1 "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_full.tsv > "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_full.sorted.tsv
 join -t $'\t' -a 1 -e 0 -o auto -1 1 -2 1 "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_full.sorted.tsv "$SAMPLE_NAME"10homopolymers.stats.tsv > "$SAMPLE_NAME"_w10homopolymers.tsv
@@ -182,9 +176,9 @@ awk -F'\t' 'NF != 16 {exit 1}' "$SAMPLE_NAME"final_wboth.tsv || { echo "ERROR: m
 
 echo Tables parsed, now plotting. `date`
 
-module load SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 samtools depth -a -d 0 "$SAMPLE_NAME"_mappedto_"$BT2_RS_INDEX_NAME"_sorted_NUCS.bam > "$SAMPLE_NAME".depth
-module unload SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module unload "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 
 if [ ! -s "$SAMPLE_NAME.depth" ]; then
     echo "ERROR: depth file is missing or empty; plotting cannot continue." >&2
@@ -200,15 +194,15 @@ mkdir -p plotting
 cd plotting
 
 # UCSC splitFileByColumn on this cluster depends on libmariadb.so.3.
-module load MariaDB/10.6.4-GCC-10.3.0
-module load UCSC-Utils/448-foss-2021a
+if [[ -n "${VIROXPLORE_MODULE_MARIADB:-}" ]]; then module load "${VIROXPLORE_MODULE_MARIADB}"; fi
+if [[ -n "${VIROXPLORE_MODULE_UCSC:-}" ]]; then module load "${VIROXPLORE_MODULE_UCSC}"; fi
 
 splitFileByColumn ../"$SAMPLE_NAME".depth .
 
 split_status=$?
 
-module unload UCSC-Utils/448-foss-2021a
-module unload MariaDB/10.6.4-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_UCSC:-}" ]]; then module unload "${VIROXPLORE_MODULE_UCSC}"; fi
+if [[ -n "${VIROXPLORE_MODULE_MARIADB:-}" ]]; then module unload "${VIROXPLORE_MODULE_MARIADB}"; fi
 
 if [ "$split_status" -ne 0 ]; then
     echo "ERROR: splitFileByColumn failed; plotting cannot continue." >&2
@@ -223,10 +217,10 @@ if [ ! -s NEW ]; then
 else
     split -l 1 NEW
 
-    module load R-bundle-IBU/2023072800-foss-2021a-R-4.2.1
+    if [[ -n "${VIROXPLORE_MODULE_R:-}" ]]; then module load "${VIROXPLORE_MODULE_R}"; fi
     Rscript "$PLOTTING_SCRIPT" NEW
     r_status=$?
-    module unload R-bundle-IBU/2023072800-foss-2021a-R-4.2.1
+    if [[ -n "${VIROXPLORE_MODULE_R:-}" ]]; then module unload "${VIROXPLORE_MODULE_R}"; fi
 
     if [ "$r_status" -ne 0 ]; then
         echo "ERROR: R plotting script failed." >&2

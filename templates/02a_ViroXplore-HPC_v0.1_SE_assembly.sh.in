@@ -1,14 +1,17 @@
 #!/bin/bash
 
-#SBATCH --time=96:00:00
-#SBATCH --mem=250g
+#SBATCH --time=PUT_ASSEMBLY_TIME_HERE
+#SBATCH --mem=PUT_ASSEMBLY_MEMORY_GB_HEREG
 #SBATCH --partition=PUT_SLURM_PARTITION_HERE
 #SBATCH --job-name=02a_assembly
 #SBATCH --output=PUT_PATH_HERE/02a_assembly.%A.%a.o
 #SBATCH --error=PUT_PATH_HERE/02a_assembly.%A.%a.e
 #SBATCH --array=PUT_ARRAY_HERE
-#SBATCH -n PUT_NUMBEROFSAMPLES_HERE
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=PUT_ASSEMBLY_CPUS_HERE
 
+
+set -Eeuo pipefail
 
 ########################################
 #####THIS SCRIPT RUNS
@@ -22,8 +25,6 @@ SAMPLE_NAME=${FILE_NAME[$SLURM_ARRAY_TASK_ID-1]}
 ALIG_DIR=$OUTPUT_DIRECTORY"/03_aligned/"
 ################
 #####SOFTWARE
-MODULE_SPADES=/mnt/ss/sib/ibu/rocky8/2023072800/software/SPAdes/3.15.3-GCC-10.3.0;
-MODULE_SEQKIT=/mnt/ss/sib/ibu/rocky8/2023072800/software/SeqKit/2.6.1;
 #############
 
 ###Starting pipeline
@@ -42,20 +43,23 @@ cp "$ALIG_DIR""$SAMPLE_NAME"* .
 gunzip *.fastq.gz
 READ1=$SAMPLE_NAME"Unmapped.out.mate1.fastq"
 
-module load SPAdes/3.15.3-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SPADES:-}" ]]; then module load "${VIROXPLORE_MODULE_SPADES}"; fi
 echo now starting SPAdes, $SAMPLE_NAME
-spades.py --s1 $READ1 -o $SAMPLE_NAME -t $SLURM_NPROCS -m 250
-module unload SPAdes/3.15.3-GCC-10.3.0
+spades.py --s1 $READ1 -o $SAMPLE_NAME -t "${SLURM_CPUS_PER_TASK:-PUT_ASSEMBLY_CPUS_HERE}" -m PUT_ASSEMBLY_MEMORY_GB_HERE
+if [[ -n "${VIROXPLORE_MODULE_SPADES:-}" ]]; then module unload "${VIROXPLORE_MODULE_SPADES}"; fi
 
 rm *.fastq
 
-cp -R $SAMPLE_NAME $OUTPUT_DIRECTORY"/04_assembly/"
+# Transfer finished assembly without trying to preserve POSIX ACL/permissions
+# (some project filesystems reject cp -a attribute preservation).
+mkdir -p "$OUTPUT_DIRECTORY/04_assembly/$SAMPLE_NAME"
+cp -R "$SAMPLE_NAME/." "$OUTPUT_DIRECTORY/04_assembly/$SAMPLE_NAME/"
 
 cd $OUTPUT_DIRECTORY"/04_assembly/"$SAMPLE_NAME"/"
 
 ##filter contigs to be used
-module load SeqKit/2.6.1
+if [[ -n "${VIROXPLORE_MODULE_SEQKIT:-}" ]]; then module load "${VIROXPLORE_MODULE_SEQKIT}"; fi
 seqkit seq -m 500 contigs.fasta > contigs_filtered.fasta
-module unload SeqKit/2.6.1
+if [[ -n "${VIROXPLORE_MODULE_SEQKIT:-}" ]]; then module unload "${VIROXPLORE_MODULE_SEQKIT}"; fi
 
 echo Assembly done. `date`

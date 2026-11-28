@@ -1,8 +1,8 @@
-# RC11 FIX3 — IBU PE/SE execution validation summary
+# RC11 FIX3 — HPC environment A PE/SE execution validation summary
 
 ## Scope
 
-The RC11 FIX3 Apptainer-backed five-stage SLURM pipeline was run on the IBU cluster with F17 sample test inputs in PE and SE modes. The analysis outputs supplied for review were inspected. This is **workflow execution validation**, not diagnostic sensitivity/specificity validation or cross-cluster portability testing. Raw input datasets are not distributed with this release.
+The RC11 FIX3 Apptainer-backed five-stage SLURM pipeline was run on the HPC environment A cluster with F17 sample test inputs in PE and SE modes. The analysis outputs supplied for review were inspected. This is **workflow execution validation**, not diagnostic sensitivity/specificity validation or cross-cluster portability testing. Raw input datasets are not distributed with this release.
 
 ## Observations
 
@@ -20,7 +20,7 @@ Both runs completed the five-stage workflow. Earlier RC11 fixes addressed a miss
 
 ## Limitations and pending release verification
 
-- The database-building pipeline has **not** been established as end-to-end validated on IBU using a fresh reference installation.
+- The database-building pipeline has **not** been established as end-to-end validated on HPC environment A using a fresh reference installation.
 - A nonfatal SPAdes warning was observed; this does not by itself establish assembly correctness.
 - No diagnostic performance claims (sensitivity, specificity, accuracy) can be derived from these execution tests.
 - A reproducible public dataset and measured resource profiling remain future work.

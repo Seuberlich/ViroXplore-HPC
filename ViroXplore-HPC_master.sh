@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SLURM Master: submit 01 -> 02a -> 02b -> 03 -> 04 as job-array dependencies.
+# SLURM Master: submit 01 -> 02a -> 02b -> 03a -> 03b -> 04 as job-array dependencies.
 # No resources are kept occupied while stages wait; the script only submits jobs.
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,7 +11,7 @@ ViroXplore-HPC - SLURM Master
 
 Usage:
   bash ViroXplore-HPC_master.sh --dry-run  # Check config, stages and dependencies
-  bash ViroXplore-HPC_master.sh            # Submit all five stages
+  bash ViroXplore-HPC_master.sh            # Submit configured stages
 
 Precondition: run bash ViroXplore-HPC_config.sh first.
 The configured SEQUENCING_MODE (PE or SE) is selected automatically.
@@ -21,7 +21,7 @@ Master notifications: final stage END,FAIL; stages 01-03 FAIL.
 Configure SLURM_PARTITION, EXECUTION_MODE and NOTIFICATION_EMAIL in the central configurator.
 If the notification email is empty,
 SLURM's default e-mail address for the submitting user is used.
-The five scripts can also be submitted individually as before.
+The individual scripts can also be submitted individually as before.
 HELP
 }
 
@@ -54,7 +54,7 @@ try:
     cfg = json.loads(manifest_file.read_text(encoding='utf-8'))
 except (OSError, ValueError) as exc:
     sys.exit('ERROR: could not read configuration manifest: '+str(exc))
-if cfg.get('format_version') != 4:
+if cfg.get('format_version') != 6:
     sys.exit('ERROR: unsupported configuration manifest version')
 mode = cfg.get('sequencing_mode')
 if mode not in ('PE','SE'):
@@ -76,7 +76,7 @@ if exec_mode == 'apptainer':
         sys.exit(f'ERROR: container image missing/empty: {container_image}')
     if not (root/'container'/'run_stage_apptainer.sh').is_file():
         sys.exit('ERROR: missing container stage launcher')
-# RC10: refuse to submit a costly five-stage run without offline RefSeq metadata.
+# RC10: refuse to submit a costly run without offline RefSeq metadata.
 reference_root = cfg.get('reference_root', '')
 if not isinstance(reference_root, str) or not Path(reference_root).is_absolute():
     sys.exit('ERROR: invalid REFERENCE_ROOT in manifest')
@@ -113,12 +113,19 @@ stages = [
     ('01', f'01_ViroXplore-HPC_v0.1_{mode}_qc_trim_hostrm.sh'),
     ('02a', f'02a_ViroXplore-HPC_v0.1_{mode}_assembly.sh'),
     ('02b', f'02b_ViroXplore-HPC_v0.5_{mode}_mapping.sh'),
-    ('03', f'03_ViroXplore-HPC_v0.4_{mode}_discovery.sh'),
+    ('03a', f'03a_ViroXplore-HPC_v0.4_{mode}_discovery.sh'),
+    ('03b', '03b_ViroXplore-HPC_v1.1_specificity.sh'),
     ('04', f'04_ViroXplore-HPC_v0.1_{mode}_remapping.sh'),
 ]
+if cfg.get('specificity_enabled') is not True:
+    sys.exit('ERROR: 03b is mandatory in v1.1.0; re-run configurator')
+for label,path in (('viral',cfg.get('specificity_viral_db','')),
+                   ('cellular',cfg.get('specificity_cellular_db',''))):
+    if not isinstance(path,str) or not Path(path).is_absolute() or not Path(path).is_file() or not Path(path).stat().st_size:
+        sys.exit('ERROR: specificity '+label+' database unavailable: '+str(path))
 checksums = cfg.get('scripts',{})
 if not isinstance(checksums,dict) or set(checksums) != set(name for stage, name in stages):
-    sys.exit('ERROR: manifest does not match the five selected mode scripts')
+    sys.exit('ERROR: manifest does not match selected stage scripts')
 for name, expected in checksums.items():
     f = root/name
     if not f.is_file() or f.is_symlink():
@@ -145,6 +152,15 @@ for stage,name in stages:
     partition_match = re.search(r'^#SBATCH\s+--partition=(\S+)', body, re.M)
     if not partition_match or partition_match.group(1) != partition:
         sys.exit(f'ERROR: {name} has wrong SLURM partition (expected {partition})')
+    if stage == '02a':
+        for directive,value in (('cpus-per-task',str(cfg.get('assembly_cpus'))),
+                                ('mem',str(cfg.get('assembly_memory_gb'))+'G'),
+                                ('time',cfg.get('assembly_time'))):
+            item=re.search(r'^#SBATCH\s+--'+directive+r'=(\S+)',body,re.M)
+            if not item or item.group(1)!=value:
+                sys.exit(f'ERROR: 02a {directive} mismatch; re-run configurator')
+        if 'SLURM_CPUS_PER_TASK' not in body:
+            sys.exit('ERROR: 02a not using allocated CPUs for SPAdes')
     # A master-managed job must not have custom dependencies in the source.
     if re.search(r'^#SBATCH\s+--dependency',body,re.M):
         sys.exit(f'ERROR: embedded dependency in {name}')
@@ -167,7 +183,7 @@ if exec_mode == 'apptainer':
 else:
     if wrappers:
         sys.exit('ERROR: native mode has unexpected container wrappers in manifest')
-# stdout is machine-readable so bash can parse exact five stages
+# stdout is machine-readable so bash can parse configured stages
 for stage,name in stages:
     print(f'{stage}\t{name}')
 print(f'MAIL\t{email}')
@@ -209,9 +225,9 @@ while IFS=$'\t' read -r stage script; do
   stages+=("$stage")
   scripts+=("$script")
 done <<< "$preflight"
-[[ ${#scripts[@]} -eq 5 && -n "$slurm_partition" && "$sequencing_mode" =~ ^(PE|SE)$ && -n "$project_directory" && "$execution_mode" =~ ^(native|apptainer)$ && "$checked_input_count" =~ ^[0-9]+$ && "$sample_count" =~ ^[0-9]+$ ]] || { echo 'ERROR: preflight returned incomplete configuration' >&2; exit 1; }
+[[ ${#scripts[@]} -eq 6 && -n "$slurm_partition" && "$sequencing_mode" =~ ^(PE|SE)$ && -n "$project_directory" && "$execution_mode" =~ ^(native|apptainer)$ && "$checked_input_count" =~ ^[0-9]+$ && "$sample_count" =~ ^[0-9]+$ ]] || { echo 'ERROR: preflight returned incomplete configuration' >&2; exit 1; }
 
-echo "ViroXplore-HPC - five-stage pipeline"
+echo "ViroXplore-HPC - configured pipeline"
 echo "  Directory: $SCRIPT_DIR"
 echo "  Project: $project_directory"
 echo "  Sequencing mode: $sequencing_mode"
@@ -224,11 +240,11 @@ for i in "${!scripts[@]}"; do
   printf '  %s: %s\n' "${stages[$i]}" "${scripts[$i]}"
 done
 echo "  Mail recipient: ${notification_email:-SLURM default address for submitting user}"
-echo '  Mail events: stage failures (01/02a/02b/03/04), and completion of 04'
+echo '  Mail events: stage failures, and completion of 04'
 
 if [[ "$dry_run" -eq 1 ]]; then
   echo 'DRY RUN: valid configuration. No jobs submitted.'
-  echo 'Dependencies: 01 -> 02a -> 02b -> 03 -> 04 (afterok, all array tasks)'
+  printf 'Dependencies: '; for ((j=0; j<${#stages[@]}; j++)); do ((j==0)) || printf ' -> '; printf '%s' "${stages[j]}"; done; echo ' (afterok)'
   echo 'E-mail notification: FAIL on all stages, END on the final stage 04'
   exit 0
 fi
@@ -281,11 +297,11 @@ for i in "${!scripts[@]}"; do
   previous="$jobid"
 done
 
-echo 'All five stages submitted. Later stages are queued, not running yet.'
+echo 'All configured stages submitted. Later stages are queued, not running yet.'
 echo "Submission log: $run_file"
 echo "Status: squeue -u \$USER"
 echo 'If a stage fails, later stages cannot start with afterok dependencies.'
-if [[ "$execution_mode" == "apptainer" ]]; then echo 'Apptainer mode: all five SLURM scripts run inside the container image.'; fi
+if [[ "$execution_mode" == "apptainer" ]]; then echo 'Apptainer mode: all configured SLURM scripts run inside the container image.'; fi
 echo 'E-mail: SLURM sends END on stage 04 success and FAIL on any stage failure.'
 echo 'E-mail delivery requires the HPC SLURM mail service to be configured.'
 echo 'Note: afterok checks the SLURM exit status; underlying scripts must report failures with nonzero exit status.'

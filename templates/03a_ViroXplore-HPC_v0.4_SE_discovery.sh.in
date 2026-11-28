@@ -2,9 +2,9 @@
 #SBATCH --time=24:00:00
 #SBATCH --mem=200g
 #SBATCH --partition=PUT_SLURM_PARTITION_HERE
-#SBATCH --job-name=03_discovery_SE
-#SBATCH --output=PUT_PATH_HERE/03_discovery.%A.%a.o
-#SBATCH --error=PUT_PATH_HERE/03_discovery.%A.%a.e
+#SBATCH --job-name=03a_discovery_SE
+#SBATCH --output=PUT_PATH_HERE/03a_discovery.%A.%a.o
+#SBATCH --error=PUT_PATH_HERE/03a_discovery.%A.%a.e
 #SBATCH --array=PUT_ARRAY_HERE
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8

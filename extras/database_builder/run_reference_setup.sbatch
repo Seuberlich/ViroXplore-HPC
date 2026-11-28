@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=ViroXplore_refs
-#SBATCH --partition=pibu_el8
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=8
@@ -9,14 +8,14 @@
 #SBATCH --output=ViroXplore_refs_%j.out
 #SBATCH --error=ViroXplore_refs_%j.err
 
-# ViroXplore-HPC: IBU cluster reference database batch wrapper.
+# ViroXplore-HPC: portable reference database SLURM wrapper.
 # The analytical pipeline is NOT modified by this wrapper.
 #
 # Submit from the ViroXplore-HPC repository root:
-#   sbatch --export=ALL,TASK=refseq extras/database_builder/run_reference_setup_IBU.sbatch
-#   sbatch --export=ALL,TASK=nr     extras/database_builder/run_reference_setup_IBU.sbatch
-#   sbatch --export=ALL,TASK=all    extras/database_builder/run_reference_setup_IBU.sbatch
-#   sbatch --export=ALL,TASK=check  extras/database_builder/run_reference_setup_IBU.sbatch
+#   sbatch --export=ALL,TASK=refseq extras/database_builder/run_reference_setup.sbatch
+#   sbatch --export=ALL,TASK=nr     extras/database_builder/run_reference_setup.sbatch
+#   sbatch --export=ALL,TASK=all    extras/database_builder/run_reference_setup.sbatch
+#   sbatch --export=ALL,TASK=check  extras/database_builder/run_reference_setup.sbatch
 #
 # TASK=refseq by default (safe first test). NR_LOCAL_FASTA may point to an
 # existing nr.faa; the setup will NEVER delete user-supplied nr FASTA files.
@@ -29,8 +28,8 @@ ROOT="${REFERENCE_ROOT:?Set REFERENCE_ROOT to your absolute reference database d
 TASK="${1:-${TASK:-refseq}}"
 case "$TASK" in refseq|nr|all|check|verify-offline) ;; *) echo "ERROR: Unknown TASK '$TASK'. Use refseq, nr, all, check, or verify-offline." >&2; exit 2 ;; esac
 
-say() { printf '[%s] ViroXplore-HPC IBU: %s\n' "$(date '+%F %T')" "$*"; }
-trap 'rc=$?; echo "ERROR: IBU reference setup failed at line ${LINENO}, exit code ${rc}" >&2' ERR
+say() { printf '[%s] ViroXplore-HPC: %s\n' "$(date '+%F %T')" "$*"; }
+trap 'rc=$?; echo "ERROR: reference setup failed at line ${LINENO}, exit code ${rc}" >&2' ERR
 
 # On compute nodes SLURM may execute a temporary copy of this script in a
 # spool directory. Therefore DO NOT locate setup_references.sh relative to
@@ -61,33 +60,42 @@ if ! type module >/dev/null 2>&1; then
         source /usr/share/lmod/lmod/init/bash
     fi
 fi
-type module >/dev/null 2>&1 || { echo 'ERROR: HPC Environment Modules are unavailable' >&2; exit 1; }
 
 say "Job: ${SLURM_JOB_ID:-manual}; task: $TASK"
 say "Reference directory: $ROOT"
 say "Setup script: $SETUP"
 say "Resources: CPUs=${SLURM_CPUS_PER_TASK:-8}, requested memory=128G, time limit=96h"
 
-# IBU's historically validated modules. Override individual names with the
-# environment variables listed below if the cluster changes its module tree.
-PYTHON_MODULE="${PYTHON_MODULE:-Python/3.9.5-GCCcore-10.3.0}"
-BLAST_MODULE="${BLAST_MODULE:-BLAST+/2.15.0-gompi-2021a}"
-BOWTIE2_MODULE="${BOWTIE2_MODULE:-Bowtie2/2.3.4.1-foss-2021a}"
-DIAMOND_MODULE="${DIAMOND_MODULE:-diamond/2.2.5}"
+# Optional HPC software modules.
+# If a module variable is unset, the corresponding executable must be on PATH.
+# Configure module names at submission according to the local HPC environment.
+load_optional_module() {
+    local name="$1"
+    if [[ -n "$name" ]]; then
+        type module >/dev/null 2>&1 || {
+            echo "ERROR: module command unavailable for $name" >&2
+            exit 1
+        }
+        module load "$name"
+    fi
+}
 
-module load "$PYTHON_MODULE"
+load_optional_module "${PYTHON_MODULE:-}"
+
 if [[ "$TASK" == refseq || "$TASK" == nr || "$TASK" == all ]]; then
-    module load "$BLAST_MODULE"
+    load_optional_module "${BLAST_MODULE:-}"
 fi
 if [[ "$TASK" == refseq || "$TASK" == all ]]; then
-    module load "$BOWTIE2_MODULE"
+    load_optional_module "${BOWTIE2_MODULE:-}"
 fi
 if [[ "$TASK" == nr || "$TASK" == all || "$TASK" == check ]]; then
-    module load "$DIAMOND_MODULE"
+    load_optional_module "${DIAMOND_MODULE:-}"
 fi
 
-say 'Loaded environment:'
-module list 2>&1 || true
+if type module >/dev/null 2>&1; then
+    say 'Loaded environment:'
+    module list 2>&1 || true
+fi
 
 for program in python3; do
     command -v "$program" >/dev/null || { echo "ERROR: $program was not found" >&2; exit 1; }

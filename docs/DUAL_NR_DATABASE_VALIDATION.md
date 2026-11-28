@@ -2,7 +2,7 @@
 
 ## Scope
 
-A matched pair of DIAMOND protein databases was built on IBU on 16–19 November 2026 to support experimental competitive specificity filtering for a future ViroXplore-HPC version. This is additional development documentation, not a modification of the v1.0.0 release or its original reference databases.
+A matched pair of DIAMOND protein databases was built on HPC environment A on 16–19 November 2026 to support experimental competitive specificity filtering for a future ViroXplore-HPC version. This is additional development documentation, not a modification of the v1.0.0 release or its original reference databases.
 
 Both databases were generated from the same reconstructed NCBI nr FASTA and taxonomy inputs, according to the build manifests. The viral subset includes bacteriophages and archaeal viruses at database construction; downstream filtering remains necessary.
 

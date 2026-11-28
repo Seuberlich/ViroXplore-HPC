@@ -34,7 +34,7 @@ The configurator now propagates `REFERENCE_ROOT` into stages 02b and 03. It shou
 
 ### Apptainer execution
 
-Set `EXECUTION_MODE=apptainer` in `ViroXplore-HPC_config.sh` and replace the example `CONTAINER_IMAGE=/absolute/path/to/viroxplore-hpc.sif` with the **absolute path of an existing SIF file** on your cluster. The default `EXECUTION_MODE=native` uses host modules instead. The configurator checks that the SIF exists and refuses to generate container-mode jobs for a nonexistent image. The ZIP package does **not** contain a `.sif`; build or obtain it separately using the container instructions in `container/README.md`. The IBU test image name and storage location are deployment-specific and are deliberately not packaged as defaults.
+Set `EXECUTION_MODE=apptainer` in `ViroXplore-HPC_config.sh` and replace the example `CONTAINER_IMAGE=/absolute/path/to/viroxplore-hpc.sif` with the **absolute path of an existing SIF file** on your cluster. The default `EXECUTION_MODE=native` uses host modules instead. The configurator checks that the SIF exists and refuses to generate container-mode jobs for a nonexistent image. The ZIP package does **not** contain a `.sif`; build or obtain it separately using the container instructions in `container/README.md`. The HPC environment A test image name and storage location are deployment-specific and are deliberately not packaged as defaults.
 
 ## 3. Configure the five stages
 
@@ -47,7 +47,7 @@ HOST_GENOME=/absolute/path/to/STAR_genome_index
 REFERENCE_ROOT=/absolute/path/to/reference_databases
 NUMBEROFSAMPLES=2
 ARRAY=1-2
-SLURM_PARTITION=pibu_el8
+SLURM_PARTITION=YOUR_PARTITION
 SEQUENCING_MODE=PE
 EXECUTION_MODE=apptainer
 CONTAINER_IMAGE=/absolute/path/to/viroxplore-hpc.sif
