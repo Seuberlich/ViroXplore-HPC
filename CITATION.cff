@@ -3,6 +3,7 @@ message: "If you use ViroXplore-HPC, please cite this software release."
 type: software
 title: "ViroXplore-HPC: an automated SLURM-based workflow for virus discovery from high-throughput sequencing data"
 version: "1.1.0"
+doi: "10.5281/zenodo.24637437"
 license: "BSD-3-Clause"
 repository-code: "https://github.com/Seuberlich/ViroXplore-HPC"
 authors:
