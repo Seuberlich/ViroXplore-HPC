@@ -15,7 +15,7 @@ algorithms or the working reference-database builder from RC6.
 
 ## Not tested here
 
-- Real execution on the University of Bern IBU SLURM cluster with RC7.
+- Real execution on the University of Bern HPC environment A SLURM cluster with RC7.
 - Complete FASTQ decoding, mate synchronization and biological correctness.
 - A real PE end-to-end run with both paired reads.
 

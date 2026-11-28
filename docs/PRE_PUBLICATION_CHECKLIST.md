@@ -11,11 +11,11 @@
 - [ ] Validate the new automated RefSeq and nr database setup end-to-end on the target HPC. Compare DUST/10-homopolymer mask and mapping outcomes with prior reference preprocessing.
 - [ ] Verify database documentation, source snapshots, masks/indices, and host genome options.
 - [ ] Provide rights-cleared example or validation data, and keep any clinical/confidential FASTQ files out of GitHub.
-- [x] Run PE and SE with the newly built v1.0.0 SIF on IBU and compare output tables/plots with RC11 FIX3; see [`V1_CONTAINER_PE_SE_VALIDATION.md`](V1_CONTAINER_PE_SE_VALIDATION.md).
+- [x] Run PE and SE with the newly built v1.0.0 SIF on HPC environment A and compare output tables/plots with RC11 FIX3; see [`V1_CONTAINER_PE_SE_VALIDATION.md`](V1_CONTAINER_PE_SE_VALIDATION.md).
 - [ ] Have a second HPC user test installation in a different environment, if possible.
 - [ ] Create a GitHub repository named `ViroXplore-HPC`, preferably initially private until the outstanding provenance checks are complete.
 - [x] Record agreed software-author names and order as Michel C. Koch and Torsten Seuberlich. Manuscript authorship, if applicable, is separate.
 - [ ] Publish a `v1.0.0` GitHub release and connect Zenodo **before** publishing the release if automatic archival is desired.
 - [ ] Add the real repository URL and Zenodo DOI to `CITATION.cff` and the MRA manuscript; do not use example/placeholder URLs in a citation.
 
-The newly built v1.0.0 container has passed PE and SE execution validation on IBU. This is not a new diagnostic benchmark or independent cross-cluster installation.
+The newly built v1.0.0 container has passed PE and SE execution validation on HPC environment A. This is not a new diagnostic benchmark or independent cross-cluster installation.

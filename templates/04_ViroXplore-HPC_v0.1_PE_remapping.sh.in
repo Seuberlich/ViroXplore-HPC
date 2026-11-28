@@ -29,11 +29,6 @@ READ1=$ALIGNED_DIRECTORY"/"$SAMPLE_NAME"Unmapped.out.mate1.fastq.gz"
 READ2=$ALIGNED_DIRECTORY"/"$SAMPLE_NAME"Unmapped.out.mate2.fastq.gz"
 ################
 #####SOFTWARE
-MODULE_BOWTIE2=/mnt/ss/sib/ibu/rocky8/2023072800/software/Bowtie2/2.3.4.1-foss-2021a;
-MODULE_SAMTOOLS=/mnt/ss/sib/ibu/rocky8/2023072800/software/SAMtools/1.13-GCC-10.3.0;
-MODULE_BEDTOOLS=/mnt/ss/sib/ibu/rocky8/2023072800/software/BEDTools/2.30.0-GCC-10.3.0;
-MODULE_RSCRIPT=R-bundle-IBU/2023072800-foss-2021a-R-4.2.1;
-MODULE_UCSC_UTILS=/mnt/ss/sib/ibu/rocky8/2023072800/software/UCSC-Utils/448-foss-2021a;
 #############
 ######OTHER VARIABLES
 PLOTTING_SCRIPT=PUT_PATH_HERE/tools/getplots2.r
@@ -56,13 +51,13 @@ cd "$TMPDIR"
 
 ###REMAPPING
 echo Starting to remap reads to $ASSEMBLY_FASTA"." `date`
-module load Bowtie2/2.3.4.1-foss-2021a
+if [[ -n "${VIROXPLORE_MODULE_BOWTIE2:-}" ]]; then module load "${VIROXPLORE_MODULE_BOWTIE2}"; fi
 cp $ASSEMBLY_DIRECTORY"/"$SAMPLE_NAME"/"$ASSEMBLY_FASTA $TMPDIR
 bowtie2-build -f $ASSEMBLY_FASTA $ASSEMBLY_FASTA --threads $SLURM_NPROCS
 bowtie2 -x $ASSEMBLY_FASTA -1 $READ1 -2 $READ2 -S $SAMPLE_NAME"_mappedtoassembly.sam" --no-unal --threads $SLURM_NPROCS
-module unload Bowtie2/2.3.4.1-foss-2021a
+if [[ -n "${VIROXPLORE_MODULE_BOWTIE2:-}" ]]; then module unload "${VIROXPLORE_MODULE_BOWTIE2}"; fi
 
-module load SAMtools/1.13-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_SAMTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_SAMTOOLS}"; fi
 samtools view -bS $SAMPLE_NAME"_mappedtoassembly.sam" --threads $SLURM_NPROCS | samtools sort -o $SAMPLE_NAME"_mappedtoassembly_sorted.bam" --threads $SLURM_NPROCS
 cp $SAMPLE_NAME"_mappedtoassembly_sorted.bam" $OUTPUT_DIRECTORY
 rm *.sam
@@ -82,22 +77,22 @@ fi
 # Only current-run read mappings and current-run viral contigs may be plotted.
 echo "Remapping done. $(date)"
 echo "Producing coverage plots. $(date)"
-module load BEDTools/2.30.0-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_BEDTOOLS:-}" ]]; then module load "${VIROXPLORE_MODULE_BEDTOOLS}"; fi
 bedtools genomecov -ibam "$SORTED_BAM_FILE" -d > "${SAMPLE_NAME}_bedoutput"
 # Exact first-field equality avoids substring hits (e.g. NODE_1 vs NODE_10).
 awk 'BEGIN {FS=OFS="\t"} NR==FNR {wanted[$1]=1; next} ($1 in wanted) {print}' \
     extract.list "${SAMPLE_NAME}_bedoutput" > "${SAMPLE_NAME}_bedoutput_final"
-module unload BEDTools/2.30.0-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_BEDTOOLS:-}" ]]; then module unload "${VIROXPLORE_MODULE_BEDTOOLS}"; fi
 if [[ ! -s "${SAMPLE_NAME}_bedoutput_final" ]]; then
     echo 'ERROR: no coverage positions for selected viral contigs' >&2
     exit 1
 fi
 
-module load UCSC-Utils/448-foss-2021a
-module load MariaDB/10.6.4-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_UCSC:-}" ]]; then module load "${VIROXPLORE_MODULE_UCSC}"; fi
+if [[ -n "${VIROXPLORE_MODULE_MARIADB:-}" ]]; then module load "${VIROXPLORE_MODULE_MARIADB}"; fi
 splitFileByColumn "${SAMPLE_NAME}_bedoutput_final" ./
-module unload UCSC-Utils/448-foss-2021a
-module unload MariaDB/10.6.4-GCC-10.3.0
+if [[ -n "${VIROXPLORE_MODULE_UCSC:-}" ]]; then module unload "${VIROXPLORE_MODULE_UCSC}"; fi
+if [[ -n "${VIROXPLORE_MODULE_MARIADB:-}" ]]; then module unload "${VIROXPLORE_MODULE_MARIADB}"; fi
 
 shopt -s nullglob
 coverage_tables=( NODE_* )
@@ -105,9 +100,9 @@ if [[ ${#coverage_tables[@]} -eq 0 ]]; then
     echo 'ERROR: splitFileByColumn produced no NODE_* coverage tables' >&2
     exit 1
 fi
-module load R-bundle-IBU/2023072800-foss-2021a-R-4.2.1
+if [[ -n "${VIROXPLORE_MODULE_R:-}" ]]; then module load "${VIROXPLORE_MODULE_R}"; fi
 Rscript "$PLOTTING_SCRIPT"
-module unload R-bundle-IBU/2023072800-foss-2021a-R-4.2.1
+if [[ -n "${VIROXPLORE_MODULE_R:-}" ]]; then module unload "${VIROXPLORE_MODULE_R}"; fi
 pdfs=( NODE_*.pdf )
 if [[ ${#pdfs[@]} -ne ${#coverage_tables[@]} ]]; then
     echo "ERROR: expected ${#coverage_tables[@]} coverage PDFs but found ${#pdfs[@]}" >&2

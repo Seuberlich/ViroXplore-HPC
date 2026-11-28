@@ -1,3 +1,31 @@
+## v1.1.0 — Six-stage virus discovery workflow (2026-11-28)
+
+- Introduced the mandatory competitive specificity assessment
+  (stage 03b) between viral discovery (03a) and read remapping (04).
+- Implemented the complete six-stage workflow
+  01 -> 02a -> 02b -> 03a -> 03b -> 04 for PE and SE data.
+- Added viral-versus-cellular DIAMOND classification with
+  KEEP, REVIEW and EXCLUDE categories.
+- Added tabular, Excel and FASTA exports for specificity results.
+- Preserved the established discovery output locations and
+  downstream remapping of original discovery candidates.
+- Made assembly CPU, memory and runtime requests configurable.
+- Improved portability across SLURM-based HPC environments,
+  including configurable native software modules and
+  dynamically constructed Apptainer bind mounts.
+- Removed cluster-specific defaults, private paths and
+  cluster-specific SLURM wrapper names from the release package.
+- Included reference database setup and verification utilities.
+- Successfully executed all six workflow stages in PE and SE
+  modes on two independent SLURM-based HPC environments.
+  Principal viral findings were reproducible; complete output
+  identity was not established.
+- Passed 21 automated tests, including a simulated Apptainer
+  bind-mount regression test.
+- A newly built v1.1.0 Apptainer image has not yet been
+  separately validated by complete PE and SE workflow runs.
+- The published v1.0.0 release remains unchanged.
+
 ## v1.0.0 GitHub publication review (2026-11-08)
 
 - Restored complete source package for repository upload, including nested directories.
@@ -7,7 +35,7 @@
 
 ## v1.0.0 — GitHub source release package (2026-11-07; publication pending)
 
-- PE and SE F17 workflow runs successfully completed using newly built v1.0.0 Apptainer image on IBU. See `docs/V1_CONTAINER_PE_SE_VALIDATION.md`.
+- PE and SE F17 workflow runs successfully completed using newly built v1.0.0 Apptainer image on HPC environment A. See `docs/V1_CONTAINER_PE_SE_VALIDATION.md`.
 - Recorded tested image, RefSeq and DIAMOND database SHA256 checksums in `docs/RELEASE_CHECKSUMS.md`.
 - Clarified library-dependent `fastp` settings (validated with Lexogen CORALL total RNA data), container-build requirements and pending full reference-database rebuild validation.
 - Final current author list: Michel C. Koch and Torsten Seuberlich; historical development records retained below.
@@ -20,8 +48,8 @@
 
 ## v1.0.0 release candidate — 2026-11-07
 
-- Based on RC11 FIX3 after reported successful IBU Apptainer PE and SE runs.
-- Correct default `CONTAINER_IMAGE` to a portable placeholder; do not embed an IBU internal path.
+- Based on RC11 FIX3 after reported successful HPC environment A Apptainer PE and SE runs.
+- Correct default `CONTAINER_IMAGE` to a portable placeholder; do not embed an HPC environment A internal path.
 - Update README and installation instructions with the current RC11 validation status and container configuration.
 - Add `docs/RC11_PE_SE_VALIDATION.md` documenting observed outputs, validation scope, and outstanding checks.
 - No scientific analysis template, helper, or pipeline algorithm was modified in this release-preparation pass.
@@ -31,18 +59,18 @@
 - Handle composite GenBank entries (e.g. `NC_043404.1`) with multiple source-feature TaxIDs by matching `/organism` to record-level `ORGANISM`; ambiguous cases fail safely.
 - Reuse existing downloaded GBFF without re-downloading; offline-only, PE and SE behavior unchanged.
 - Regression tests cover correct primary TaxID selection when it is not the first feature and fail-closed ambiguity.
-- Requires a full IBU metadata setup rerun for real-world validation.
+- Requires a full HPC environment A metadata setup rerun for real-world validation.
 
 ## RC10 — offline-only RefSeq taxonomy (2026-11-05)
 
 - Replaced stage 02b EDirect network requests with local SQLite accession/TaxID/scientific-name/definition lookup for PE and SE.
-- Added one-time matched RefSeq GBFF + local NCBI taxonomy setup script and IBU batch wrapper; existing Bowtie2 and DIAMOND indexes are reused.
+- Added one-time matched RefSeq GBFF + local NCBI taxonomy setup script and HPC environment A batch wrapper; existing Bowtie2 and DIAMOND indexes are reused.
 - Rejects incomplete GBFF metadata, TaxID gaps, and snapshot mismatch with the indexed RefSeq FASTA.
 - Removed the EDirect serial array restriction; preserves ordinary SLURM array concurrency.
 - Master preflight requires a nonempty local offline metadata database before submitting stage 01.
 - Python 3.6+ stdlib-only lookup; existing Apptainer SIF remains usable without rebuild.
 - Tests cover offline synthetic build and lookup, incomplete annotations, mismatch protection, reference setup and existing PE/SE pipeline tests.
-- Not yet validated with real full RefSeq GBFF snapshot on IBU; release candidate only.
+- Not yet validated with real full RefSeq GBFF snapshot on HPC environment A; release candidate only.
 
 ## v1.0.0 RC9 (2026-11-02) - container validation fixes
 - Step 04 now uses fresh job-specific scratch directories; coverage matching uses exact contig IDs and outputs are verified before publishing.
@@ -75,7 +103,7 @@
 - Preserve the RC6 central partition configuration, PE/SE analysis commands, databases, and reference builder unchanged. No claims of real HPC validation of RC7 yet.
 
 ## Release candidate RC6 — centrally configurable SLURM partition
-- Add `SLURM_PARTITION` to the central configuration file (default `pibu_el8`).
+- Add `SLURM_PARTITION` to the central configuration file (default `YOUR_PARTITION`).
 - Generate mode-specific analysis scripts with `#SBATCH --partition` set from the central configuration.
 - Have the master explicitly pass `--partition` for all five SLURM submissions and check consistency with the manifest.
 - Keep independent stage submission and automated PE/SE selection; no scientific analysis algorithm changes.
@@ -129,9 +157,9 @@ The scientific analysis algorithms and stage order were not changed in this rele
 - Keep complete nr download intermediates until successful final validation; reruns reuse existing filtered FASTA/taxonmap when available.
 
 ### Experimental container FIX2 (31 October 2026)
-- Resolved source of unsatisfiable Conda pins identified in IBU job 20730611 by updating container-only dependency ranges.
+- Resolved source of unsatisfiable Conda pins identified in HPC environment A job 20730611 by updating container-only dependency ranges.
 - Record resolved Conda versions and SIF SHA256 after successful build.
-- Native RC7 workflow unchanged; container not validated until IBU build and PE/SE reruns succeed.
+- Native RC7 workflow unchanged; container not validated until HPC environment A build and PE/SE reruns succeed.
 
 ## RC8 validation candidate (2026-10-31)
 - Added execution mode selector: native or Apptainer.

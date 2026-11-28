@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+#SBATCH --job-name=03b_specificity
+#SBATCH --partition=PUT_SLURM_PARTITION_HERE
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=32G
+#SBATCH --time=08:00:00
+#SBATCH --array=PUT_ARRAY_HERE
+#SBATCH --output=PUT_PATH_HERE/03b_specificity.%A.%a.o
+#SBATCH --error=PUT_PATH_HERE/03b_specificity.%A.%a.e
+set -Eeuo pipefail
+trap 'echo "ERROR: 03b specificity failed at line $LINENO (exit $?)" >&2' ERR
+WORKDIR=PUT_PATH_HERE
+SAMPLES=PUT_SAMPLE_NAMES_HERE
+VIRAL_DB=PUT_SPECIFICITY_VIRAL_DB_HERE
+CELLULAR_DB=PUT_SPECIFICITY_CELLULAR_DB_HERE
+MODE=PUT_SPECIFICITY_MODE_HERE
+TASK_ID=${SLURM_ARRAY_TASK_ID:-1}
+if ! [[ "$TASK_ID" =~ ^[0-9]+$ ]] || (( TASK_ID<1 || TASK_ID>${#SAMPLES[@]} )); then
+  echo "ERROR: invalid sample index $TASK_ID" >&2; exit 1
+fi
+SAMPLE="${SAMPLES[$((TASK_ID-1))]}"
+INPUT="$WORKDIR/04_assembly/$SAMPLE/finalviralhits.fasta"
+ORIGINAL_TABLE="$WORKDIR/05_discovery/${SAMPLE}_DMNDtable_viruses_final.xls"
+OUT="$WORKDIR/05b_specificity/$SAMPLE"
+HELPERS="$WORKDIR/tools"
+[[ "$MODE" == 'pilot' ]] || { echo "ERROR: unsupported specificity mode $MODE" >&2; exit 1; }
+for f in "$INPUT" "$ORIGINAL_TABLE" "$VIRAL_DB" "$CELLULAR_DB"  "$HELPERS/classify_competitive.py" "$HELPERS/split_candidates.py" "$HELPERS/export_discovery_excel.py"; do
+  [[ -s "$f" ]] || { echo "ERROR: required file missing or empty: $f" >&2; exit 1; }
+done
+mkdir -p "$OUT"
+# In Apptainer, `module` is a no-op. In native mode use the pinned HPC module.
+if ! command -v diamond >/dev/null 2>&1; then
+  command -v module >/dev/null 2>&1 || { echo "ERROR: HPC module unavailable" >&2; exit 1; }
+  if [[ -n "${VIROXPLORE_MODULE_DIAMOND:-}" ]]; then module load "${VIROXPLORE_MODULE_DIAMOND}"; fi
+fi
+command -v diamond >/dev/null || { echo 'ERROR: DIAMOND missing' >&2; exit 1; }
+command -v python3 >/dev/null || { echo 'ERROR: Python 3 missing' >&2; exit 1; }
+echo "Specificity sample=$SAMPLE start=$(date -Is)"
+sha256sum "$INPUT" > "$OUT/query.sha256"
+for KIND in viral cellular; do
+  if [[ "$KIND" == viral ]]; then DB="$VIRAL_DB"; else DB="$CELLULAR_DB"; fi
+  echo "START $KIND $(date -Is)"
+  diamond blastx --db "$DB" --query "$INPUT"     --threads "${SLURM_CPUS_PER_TASK:-16}" --sensitive --evalue 1e-5     --max-target-seqs 100 --max-hsps 5     --outfmt 6 qseqid sseqid qstart qend qframe bitscore evalue     --out "$OUT/$KIND.tsv.part"
+  mv "$OUT/$KIND.tsv.part" "$OUT/$KIND.tsv"
+done
+python3 "$HELPERS/classify_competitive.py" --viral "$OUT/viral.tsv"  --cellular "$OUT/cellular.tsv" --fasta "$INPUT" --out "$OUT"
+python3 "$HELPERS/split_candidates.py" --fasta "$INPUT"  --classification "$OUT/classification.tsv" --out "$OUT"
+python3 "$HELPERS/export_discovery_excel.py" --sample "$SAMPLE"  --fasta "$INPUT" --classification "$OUT/classification.tsv"  --discovery-table "$ORIGINAL_TABLE" --out "$OUT"
+echo "Specificity completed $SAMPLE $(date -Is) $OUT"

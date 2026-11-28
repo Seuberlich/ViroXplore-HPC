@@ -7,4 +7,4 @@ In both PE and SE RefSeq mapping templates, the final table generation used `NR=
 Use `FILENAME == ARGV[1]` to identify the first input file, even when it has zero records. The `kitcontam_asplund2019` column is still explicitly `yes` or `no`, with 16 output columns. PE and SE mapping templates were updated identically. No database or container rebuild is required.
 
 ## Verification
-Synthetic 15-column input tested against empty and non-empty contamination lists; outputs have 16 columns and retain input rows. `bash -n` validates both mapping templates. Full IBU PE/SE runs have not been revalidated.
+Synthetic 15-column input tested against empty and non-empty contamination lists; outputs have 16 columns and retain input rows. `bash -n` validates both mapping templates. Full HPC environment A PE/SE runs have not been revalidated.

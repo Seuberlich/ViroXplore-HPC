@@ -30,7 +30,7 @@ else
     exit 1
   fi
 fi
-IMAGE="${IMAGE:-$BUILD_ROOT/viroxplore-hpc_v1.0.0.sif}"
+IMAGE="${IMAGE:-$BUILD_ROOT/viroxplore-hpc_v1.1.0.sif}"
 MANIFEST_DIR="${MANIFEST_DIR:-$BUILD_ROOT/container_build_manifest}"
 for file in ViroXplore-HPC.def environment.yml module_compat.sh smoke_test.sh; do
   [[ -s "$CONTAINER_DIR/$file" ]] || { echo "ERROR: missing $CONTAINER_DIR/$file" >&2; exit 1; }

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=ViroXplore_offline_refseq
-#SBATCH --partition=pibu_el8
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=2
@@ -10,7 +9,7 @@
 #SBATCH --error=ViroXplore_offline_refseq_%j.err
 
 # Submit from ViroXplore-HPC repository root:
-#   sbatch extras/database_builder/run_offline_refseq_metadata_IBU.sbatch
+#   sbatch extras/database_builder/run_offline_refseq_metadata.sbatch
 # REFERENCE_ROOT may be overridden at submission: sbatch --export=ALL,REFERENCE_ROOT=/your/path ...
 set -Eeuo pipefail
 REFERENCE_ROOT="${REFERENCE_ROOT:-}"
@@ -23,8 +22,12 @@ if ! type module >/dev/null 2>&1; then
   elif [[ -r /usr/share/lmod/lmod/init/bash ]]; then source /usr/share/lmod/lmod/init/bash
   fi
 fi
-if type module >/dev/null 2>&1; then
-  module load "${PYTHON_MODULE:-Python/3.9.5-GCCcore-10.3.0}"
+if [[ -n "${PYTHON_MODULE:-}" ]]; then
+  type module >/dev/null 2>&1 || {
+    echo "ERROR: PYTHON_MODULE set, but module command unavailable" >&2
+    exit 1
+  }
+  module load "$PYTHON_MODULE"
 fi
 command -v python3 >/dev/null || { echo 'ERROR: python3 missing' >&2; exit 1; }
 command -v curl >/dev/null || { echo 'ERROR: curl missing' >&2; exit 1; }

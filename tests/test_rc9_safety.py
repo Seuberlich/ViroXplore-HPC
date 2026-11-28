@@ -23,7 +23,7 @@ class CoverageTests(unittest.TestCase):
                 (proj/'tools'/'getplots2.r').write_text('mock')
                 t=(ROOT/'templates'/f'04_ViroXplore-HPC_v0.1_{mode}_remapping.sh.in').read_text()
                 t=(t.replace('PUT_PATH_HERE',str(proj)).replace('PUT_SAMPLE_NAMES_HERE','("TEST")')
-                     .replace('PUT_SLURM_PARTITION_HERE','pibu_el8').replace('PUT_ARRAY_HERE','1')
+                     .replace('PUT_SLURM_PARTITION_HERE','test_partition').replace('PUT_ARRAY_HERE','1')
                      .replace('PUT_NUMBEROFSAMPLES_HERE','1'))
                 script=base/'stage.sh';script.write_text(t)
                 bin_dir=base/'bin';bin_dir.mkdir()

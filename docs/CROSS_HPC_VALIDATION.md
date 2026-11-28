@@ -2,15 +2,15 @@
 
 ## Scope and methods
 
-The public F17 metatranscriptomic dataset ([Zenodo DOI 10.5281/zenodo.24083933](https://doi.org/10.5281/zenodo.24083933)) was processed on IBU and UBELIX, two SLURM-managed HPC systems at the University of Bern, in paired-end (PE) and single-end (SE) modes. Each input comprised two million individual reads (one million read pairs in PE mode). The UBELIX downloads matched the published MD5 checksums. All five stages completed with exit code 0:0 in all four runs, as reported in the run records. The UBELIX PE and SE tests were performed on 16 November 2026.
+The public F17 metatranscriptomic dataset ([Zenodo DOI 10.5281/zenodo.24083933](https://doi.org/10.5281/zenodo.24083933)) was processed on HPC environment A and HPC environment B, two SLURM-managed HPC systems at the University of Bern, in paired-end (PE) and single-end (SE) modes. Each input comprised two million individual reads (one million read pairs in PE mode). The HPC environment B downloads matched the published MD5 checksums. All five stages completed with exit code 0:0 in all four runs, as reported in the run records. The HPC environment B PE and SE tests were performed on 16 November 2026.
 
-UBELIX used an independently built v1.0.0 Apptainer image and independently prepared references. Local SLURM resource requests, explicit node allocation, SPAdes memory limits and container bind mounts were adapted; the scientific search and hit-filtering parameters were retained. The viral nr snapshots differed between clusters. The independent images are not claimed to be byte-identical.
+HPC environment B used an independently built v1.0.0 Apptainer image and independently prepared references. Local SLURM resource requests, explicit node allocation, SPAdes memory limits and container bind mounts were adapted; the scientific search and hit-filtering parameters were retained. The viral nr snapshots differed between clusters. The independent images are not claimed to be byte-identical.
 
 Eight final tab-delimited result tables were compared. RefSeq accessions include version numbers; TaxIDs were compared as sets. DIAMOND protein identifiers include PDB chain identifiers where present; organism labels were extracted from the terminal brackets of best-hit descriptions. Selected assembled nucleotide sequences were compared by exact string equality after canonicalization against their reverse complements, rather than by local NODE identifiers. Jaccard similarity is intersection size divided by union size.
 
 ## Results
 
-| Metric | IBU PE | UBELIX PE | IBU SE | UBELIX SE |
+| Metric | HPC environment A PE | HPC environment B PE | HPC environment A SE | HPC environment B SE |
 |---|---:|---:|---:|---:|
 | Completed workflow stages | 5/5 | 5/5 | 5/5 | 5/5 |
 | RefSeq overall alignment rate (%) | 2.35 | 2.33 | 5.58 | 6.06 |
@@ -45,13 +45,13 @@ All three segments were recovered in all four runs. All 16 RefSeq columns for th
 
 All six same-mode cross-cluster target sequence comparisons were exact matches allowing reverse complementation. Best protein hits were YP_010088063.1 (439 aa), YP_010088060.1 (1140 aa), and YP_010088064.1 (2074 aa), each with 100% amino acid identity over the reported alignment in all four runs. Reference coverage is a mapping metric, not a direct measure of assembly completeness.
 
-### UBELIX deployment details
+### HPC environment B deployment details
 
 The PE and SE runs used the epyc2 partition and one node per stage. The local resource requests were 48 GiB/2 h for stage 01, 64 GiB/4 h for stage 02a, 32 GiB/4 h for stage 02b, 64 GiB/4 h for stage 03 and 10 GiB/2 h for stage 04. Stage 03 used eight CPUs; the other stages requested one task each. SPAdes used a 56 GB internal memory limit. The local Apptainer launcher explicitly bound the shared scratch project root and disabled conflicting automatic home/site bind mounts. These settings were sufficient for F17 and are not general recommendations for larger datasets.
 
-The host reference was RefSeq assembly GCF_010015445.1, indexed with STAR 2.7.10b and genomeSAindexNbases 13. The UBELIX viral DIAMOND database contained 12,964,443 proteins; the earlier IBU reference contained 12,923,183. PE uses length-filtered scaffolds and SE uses length-filtered contigs (minimum 500 nt).
+The host reference was RefSeq assembly GCF_010015445.1, indexed with STAR 2.7.10b and genomeSAindexNbases 13. The HPC environment B viral DIAMOND database contained 12,964,443 proteins; the earlier HPC environment A reference contained 12,923,183. PE uses length-filtered scaffolds and SE uses length-filtered contigs (minimum 500 nt).
 
-| Stage | UBELIX PE elapsed | UBELIX SE elapsed |
+| Stage | HPC environment B PE elapsed | HPC environment B SE elapsed |
 |---|---:|---:|
 | 01 | 00:06:22 | 00:06:13 |
 | 02a | 00:21:49 | 00:04:35 |
@@ -60,7 +60,7 @@ The host reference was RefSeq assembly GCF_010015445.1, indexed with STAR 2.7.10
 | 04 | 00:01:24 | 00:00:33 |
 | Sum (excluding queue waits) | 00:33:33 | 00:19:30 |
 
-SPAdes reported warnings in the UBELIX PE run concerning k-mer coverage estimation and short inferred insert size, but completed and generated the downstream inputs.
+SPAdes reported warnings in the HPC environment B PE run concerning k-mer coverage estimation and short inferred insert size, but completed and generated the downstream inputs.
 
 ## Interpretation and limitations
 

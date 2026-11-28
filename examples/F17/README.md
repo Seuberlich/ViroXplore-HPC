@@ -34,6 +34,6 @@ Some gzip readers do not support concatenated members. In that case, decompress 
 
 ## Expected outputs and interpretation
 
-See `expected_results.tsv` for selected counts from the previous v1.0.0 validation on the IBU HPC cluster. These counts depend on the *same container, host reference, RefSeq and DIAMOND database snapshots, filtering rules, and pipeline configuration*; they must not be interpreted as universal expectations for updated reference databases. The PE and PE-derived SE analyses are **technical workflow checks**, not independent biological replicates or estimates of diagnostic sensitivity or specificity.
+See `expected_results.tsv` for selected counts from the previous v1.0.0 validation on the HPC environment A HPC cluster. These counts depend on the *same container, host reference, RefSeq and DIAMOND database snapshots, filtering rules, and pipeline configuration*; they must not be interpreted as universal expectations for updated reference databases. The PE and PE-derived SE analyses are **technical workflow checks**, not independent biological replicates or estimates of diagnostic sensitivity or specificity.
 
 The original raw reads and reference databases are **not bundled in the software v1.0.0 release**. The v1.0.0 tag and its original Zenodo software archive remain unchanged.

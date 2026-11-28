@@ -1,6 +1,6 @@
 # RC10: Offline-only RefSeq accession/taxonomy annotation (stage 02b)
 
-**Scope:** ViroXplore-HPC stage 02b; both PE and SE; native and Apptainer. No online `epost`, `esummary`, `efetch`, or NCBI HTTP calls remain in **the analysis stage**. This is a test candidate until the new lookup is run end-to-end on IBU. Stages 01, 02a, 03 and 04 are not changed by this feature.
+**Scope:** ViroXplore-HPC stage 02b; both PE and SE; native and Apptainer. No online `epost`, `esummary`, `efetch`, or NCBI HTTP calls remain in **the analysis stage**. This is a test candidate until the new lookup is run end-to-end on HPC environment A. Stages 01, 02a, 03 and 04 are not changed by this feature.
 
 ## Why database preparation is still required
 
@@ -8,25 +8,25 @@ The existing Bowtie2 RefSeq FASTA/index records sequence identifiers and sequenc
 
 `viral.1.1.genomic.fna.gz` normally has a corresponding annotation file named `viral.1.genomic.gbff.gz` in NCBI's RefSeq viral release. The setup script derives the GBFF filename from the FASTA release manifest, downloads/validates GBFF as needed, checks every accession.version in the Bowtie2 reference FASTA, and writes a versioned SQLite file. It refuses to publish incomplete or mismatched metadata. The Bowtie2 index and DIAMOND database are **not** rebuilt by this standalone metadata setup.
 
-## IBU cluster: one-time setup on a compute node
+## HPC environment A cluster: one-time setup on a compute node
 
-From the **RC10** repository root after extracting it on IBU:
+From the **RC10** repository root after extracting it on HPC environment A:
 
 ```bash
-sbatch extras/database_builder/run_offline_refseq_metadata_IBU.sbatch
+sbatch extras/database_builder/run_offline_refseq_metadata.sbatch
 ```
 
 The reference root defaults to the previously tested database path:
 
 ```
-/data/projects/p2025-0064_small_ruminant_lentivirus/reference_databases
+/absolute/path/to/reference_databases
 ```
 
 For an alternate reference root:
 
 ```bash
 sbatch --export=ALL,REFERENCE_ROOT=/absolute/path/to/reference_databases \
-  extras/database_builder/run_offline_refseq_metadata_IBU.sbatch
+  extras/database_builder/run_offline_refseq_metadata.sbatch
 ```
 
 Check the output in `ViroXplore_offline_refseq_<JOBID>.out/.err`. Expect:
@@ -64,11 +64,11 @@ Keep the SQLite metadata, `refseq_viral.fna`, its Bowtie2 index, original GBFF a
 
 ## Validation status
 
-The 2026-11-05 F17 RC9 tests validated the prior online metadata path in both PE/SE Apptainer modes. RC10 offline metadata functionality is implemented and tested using mocked GenBank data, taxonomy trees, missing accession controls, integrity checks, and the PE/SE master preflight. **RC10 has not yet been executed against the complete real viral RefSeq release on IBU.** Its exact mapping table should be compared with RC9 after the first real run (especially scientific names and GenBank definitions).
+The 2026-11-05 F17 RC9 tests validated the prior online metadata path in both PE/SE Apptainer modes. RC10 offline metadata functionality is implemented and tested using mocked GenBank data, taxonomy trees, missing accession controls, integrity checks, and the PE/SE master preflight. **RC10 has not yet been executed against the complete real viral RefSeq release on HPC environment A.** Its exact mapping table should be compared with RC9 after the first real run (especially scientific names and GenBank definitions).
 
 ## FIX1: multiple source TaxIDs in GenBank (2026-11-05)
 
-The first IBU metadata-setup job (21070670) stopped when the GenBank entry
+The first HPC environment A metadata-setup job (21070670) stopped when the GenBank entry
 `NC_043404.1` contained two TaxIDs in different `source` features. FIX1 now
 uses the record-level `ORGANISM` name and the matching source feature's
 `/organism` to select the primary TaxID. It **never** simply picks the first
@@ -80,12 +80,12 @@ The previously downloaded `viral.1.genomic.gbff.gz` is automatically reused;
 no repeated 434 MB download is necessary. Rerun only the setup job:
 
 ```bash
-sbatch extras/database_builder/run_offline_refseq_metadata_IBU.sbatch
+sbatch extras/database_builder/run_offline_refseq_metadata.sbatch
 ```
 
 If a later record remains ambiguous, the builder gives its accession and a
 clear error; provide the `.out`/`.err` for targeted inspection. Real full-GBFF
-IBU testing remains necessary before declaring the builder validated.
+HPC environment A testing remains necessary before declaring the builder validated.
 
 ### RC10 FIX2: hierarchical source TaxIDs (2026-11-05)
 
@@ -105,4 +105,4 @@ verified at run time; no hard-coded accession/TaxID exceptions are used.
 No new download, reference index, schema, Apptainer image or configuration is
 needed. Overwrite `tools/offline_ncbi_metadata.py`, run
 `python3 tests/test_offline_primary_taxid.py`, and resubmit
-`extras/database_builder/run_offline_refseq_metadata_IBU.sbatch`.
+`extras/database_builder/run_offline_refseq_metadata.sbatch`.

@@ -32,6 +32,10 @@ class RC8Tests(unittest.TestCase):
         (self.base/'ref'/'refseq_viral'/'refseq_viral_metadata.sqlite').write_bytes(b'MOCK_METADATA')
         self.image=self.base/'fish image.sif'  # Path with whitespace correctly rejected
         self.validimage=self.base/'image.sif'; self.validimage.write_bytes(b'SIF-TEST')
+        (self.base/'ref'/'viral_nr').mkdir(exist_ok=True)
+        (self.base/'ref'/'cellular').mkdir(exist_ok=True)
+        (self.base/'ref'/'viral_nr'/'viral_all_nr.dmnd').write_bytes(b'MOCK')
+        (self.base/'ref'/'cellular'/'cellular.dmnd').write_bytes(b'MOCK')
 
     def configure(self, mode, execution):
         cfg=self.repo/'ViroXplore-HPC_config.sh'
@@ -44,9 +48,11 @@ class RC8Tests(unittest.TestCase):
             'NUMBEROFSAMPLES':'1',
             'ARRAY':'1',
             'SEQUENCING_MODE':mode,
-            'SLURM_PARTITION':'pibu_el8',
+            'SLURM_PARTITION':'test_partition',
             'EXECUTION_MODE':execution,
             'CONTAINER_IMAGE':str(self.validimage),
+            'SPECIFICITY_VIRAL_DB':str(self.base/'ref'/'viral_nr'/'viral_all_nr.dmnd'),
+            'SPECIFICITY_CELLULAR_DB':str(self.base/'ref'/'cellular'/'cellular.dmnd'),
         }
         for key,val in parameters.items():
             s,n=re.subn(r'^'+key+r'=.*$',lambda _:key+'='+val,s,count=1,flags=re.M)
@@ -75,21 +81,21 @@ class RC8Tests(unittest.TestCase):
         self.assertIn('Execution mode: apptainer',r.stdout)
         self.assertIn('Sequencing mode: PE',r.stdout)
         wrappers=list(self.repo.glob('.apptainer_stage_*.sbatch'))
-        self.assertEqual(len(wrappers),5)
-        for name in ['01','02a','02b','03','04']:
+        self.assertEqual(len(wrappers),6)
+        for name in ['01','02a','02b','03a','03b','04']:
             wrapper=self.repo/f'.apptainer_stage_{name}.sbatch'
             self.assertIn('exec /bin/bash "$HERE/container/run_stage_apptainer.sh"',wrapper.read_text())
             self.assertIn('HERE='+str(self.repo.resolve())+'\n',wrapper.read_text())
             self.assertNotIn('BASH_SOURCE',wrapper.read_text())
-            self.assertIn('--partition=pibu_el8',wrapper.read_text())
+            self.assertIn('--partition=test_partition',wrapper.read_text())
             self.assertIn(self.validimage.as_posix(),wrapper.read_text())
         r,log=self.master(submit=True)
         self.assertEqual(r.returncode,0,r.stdout+'\n'+r.stderr)
         calls=log.read_text().splitlines()
-        self.assertEqual(len(calls),5)
-        for i,s in enumerate(['01','02a','02b','03','04']):
+        self.assertEqual(len(calls),6)
+        for i,s in enumerate(['01','02a','02b','03a','03b','04']):
             self.assertIn('.apptainer_stage_'+s+'.sbatch',calls[i])
-            self.assertIn('--partition=pibu_el8',calls[i])
+            self.assertIn('--partition=test_partition',calls[i])
             if i: self.assertIn('--dependency=afterok:'+str(500000+i),calls[i])
 
     def test_se_container_and_mode_switch(self):
@@ -101,7 +107,7 @@ class RC8Tests(unittest.TestCase):
         self.assertIn('will NOT be analysed',r.stderr)
         self.assertEqual(len(list(self.repo.glob('*_SE_*.sh'))),5)
         self.assertEqual(len(list(self.repo.glob('*_PE_*.sh'))),0)
-        self.assertEqual(len(list(self.repo.glob('.apptainer_stage_*.sbatch'))),5)
+        self.assertEqual(len(list(self.repo.glob('.apptainer_stage_*.sbatch'))),6)
 
     def test_native_mode_stays_native(self):
         self.configure('PE','apptainer')
@@ -114,17 +120,37 @@ class RC8Tests(unittest.TestCase):
         self.assertNotIn('.apptainer_stage_',log.read_text())
 
     def test_missing_image_fails_configuration(self):
-        self.validimage.unlink()
-        cfg=self.repo/'ViroXplore-HPC_config.sh'
-        t=cfg.read_text().replace('EXECUTION_MODE=native','EXECUTION_MODE=apptainer')
-        t=t.replace('CONTAINER_IMAGE=/data/projects/p497_Sabbatical_Metagenomics/100_Container_Test/viroxplore-hpc_rc7_prototype.sif',f'CONTAINER_IMAGE={self.validimage}')
-        t=t.replace('PROJECT_DIRECTORY=/absolute/path/to/my_project',f'PROJECT_DIRECTORY={self.project}')
-        t=t.replace('HOST_GENOME=/absolute/path/to/STAR_genome_index',f'HOST_GENOME={self.base}/host')
-        t=t.replace('REFERENCE_ROOT=/absolute/path/to/reference_databases',f'REFERENCE_ROOT={self.base}/ref')
-        cfg.write_text(t)
-        p=subprocess.run(['bash',str(cfg)],cwd=self.repo,text=True,capture_output=True)
-        self.assertNotEqual(p.returncode,0)
-        self.assertIn('CONTAINER_IMAGE does not exist',p.stderr+p.stdout)
+        self.configure('PE', 'apptainer')
+
+        cfg = self.repo/'ViroXplore-HPC_config.sh'
+        s = cfg.read_text()
+        missing = self.base/'missing_image.sif'
+
+        import re
+        s, n = re.subn(
+            r'^CONTAINER_IMAGE=.*$',
+            lambda _: 'CONTAINER_IMAGE='+str(missing),
+            s,
+            count=1,
+            flags=re.M
+        )
+        self.assertEqual(n, 1)
+        self.assertFalse(missing.exists())
+
+        cfg.write_text(s)
+
+        p = subprocess.run(
+            ['bash', str(cfg)],
+            cwd=self.repo,
+            text=True,
+            capture_output=True
+        )
+
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn(
+            'CONTAINER_IMAGE does not exist',
+            p.stderr+p.stdout
+        )
 
     def test_missing_pe_r2_fails_before_submit(self):
         self.configure('PE','apptainer')
@@ -148,6 +174,72 @@ class RC8Tests(unittest.TestCase):
         self.assertIn('exec\n--cleanenv',args)
         self.assertIn(self.validimage.as_posix(),args)
         self.assertIn('01_ViroXplore-HPC_v0.1_PE_qc_trim_hostrm.sh',args)
+
+    def test_portable_apptainer_bind_mounts(self):
+        import shlex
+
+        self.configure('PE', 'apptainer')
+
+        fakebin = self.base/'bin'
+        fakebin.mkdir(exist_ok=True)
+        log = self.base/'bind_args.txt'
+
+        executable = fakebin/'apptainer'
+        executable.write_text(
+            '#!/bin/bash\n'
+            'printf "%s\\n" "$@" > ' +
+            shlex.quote(str(log)) + '\n'
+        )
+        executable.chmod(0o755)
+
+        env = dict(
+            os.environ,
+            PATH=str(fakebin) + ':' + os.environ['PATH'],
+            SLURM_JOB_ID='12345',
+            SLURM_ARRAY_TASK_ID='1'
+        )
+
+        wrapper = self.repo/'.apptainer_stage_01.sbatch'
+        result = subprocess.run(
+            ['bash', str(wrapper)],
+            cwd=self.repo,
+            env=env,
+            text=True,
+            capture_output=True
+        )
+
+        self.assertEqual(
+            result.returncode, 0,
+            result.stdout + '\\n' + result.stderr
+        )
+
+        args = log.read_text().splitlines()
+        self.assertIn('exec', args)
+        self.assertIn('--cleanenv', args)
+
+        mounts = [
+            args[i + 1]
+            for i, arg in enumerate(args[:-1])
+            if arg == '--bind'
+        ]
+
+        expected = [
+            self.repo,
+            self.project,
+            self.base/'ref',
+            self.base/'host',
+            self.base/'ref'/'viral_nr',
+            self.base/'ref'/'cellular',
+        ]
+
+        for directory in expected:
+            resolved = str(directory.resolve())
+            self.assertIn(
+                resolved + ':' + resolved,
+                mounts
+            )
+
+        self.assertEqual(len(mounts), len(expected))
 
     def test_slurm_spooled_wrapper_resolves_pipeline_root(self):
         # SLURM executes a COPY of .sbatch under /var/spool/slurmd/job...;

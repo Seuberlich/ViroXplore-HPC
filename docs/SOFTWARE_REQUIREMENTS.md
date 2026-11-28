@@ -15,7 +15,7 @@ The versions below reflect legacy host-module declarations in the shell template
 | Python sqlite3 (standard library) | Python 3.6+ | 02b offline metadata |
 | UCSC-Utils | 448 | 02b, 04 |
 | MariaDB module | 10.6.4 | 02b (UCSC dependency), 04 |
-| R-bundle-IBU | R 4.2.1 | 02b, 04 |
+| R-bundle-HPC environment A | R 4.2.1 | 02b, 04 |
 | Python | 3.9.5 module | 03 (classifier requires Python >=3.8) |
 | DIAMOND | 2.2.5 | 03; external viral database |
 
